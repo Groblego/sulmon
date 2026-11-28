@@ -5,7 +5,7 @@ import { deleteItem, loadWorkspace, saveDraft } from '@/lib/survey-archive'
 import { importGoogleForm } from '@/lib/google-forms'
 import { generateQuestions } from '@/lib/survey-gpt'
 import { quote } from '@/lib/providers'
-import { enter, manage, publish, unpublish } from '@/lib/service'
+import { completeTestCheckout, prepareCheckout, enter, manage, publish, unpublish } from '@/lib/service'
 import { previewMessage, readOnlyPreview } from '@/lib/runtime'
 
 export async function POST(request: NextRequest) {
@@ -36,6 +36,8 @@ export async function POST(request: NextRequest) {
       case 'delete-survey-item': return NextResponse.json(await deleteItem(user.id, body.kind, body.id))
       case 'generate-survey-questions': return NextResponse.json(await generateQuestions(user.id, body.prompt, body.count, body.context))
       case 'quote': return NextResponse.json(quote(body.prize, body.quantity))
+      case 'prepare-checkout': return NextResponse.json(await prepareCheckout(user, body.draft))
+      case 'complete-test-checkout': return NextResponse.json(await completeTestCheckout(user, body.checkoutId, body.outcome))
       case 'publish': return NextResponse.json(await publish(user, body.draft, body.outcome))
       case 'unpublish': return NextResponse.json(await unpublish(user, body.id))
       case 'enter': return NextResponse.json(await enter(user, body.id, body.answers))

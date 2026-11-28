@@ -1,8 +1,8 @@
 import 'server-only'
 import { randomInt, randomUUID } from 'node:crypto'
-import { categories, hasChoices, isClosed, isSingleChoice, type Answer, type Answers, type Draft, type Question } from './domain'
+import { categories, hasChoices, isClosed, isSingleChoice, type Answer, type Answers, type Draft, type Question, type Quote } from './domain'
 import { questionTypes } from './survey-workspace'
-import { updateState } from './db'
+import { archiveQuery, updateState, type Query, type Stored } from './db'
 import { attachmentIds, type Attachment } from './attachment-types'
 import { deliveryProvider, paymentProvider, quote } from './providers'
 
@@ -61,36 +61,87 @@ function validateAnswers(questions: Question[], values: unknown): Answers {
   return answers
 }
 type User = { id: string; email: string }
+async function publishSurvey(surveys: Stored[], query: Query, user: User, draft: Draft, order: Quote, checkoutId?: string) {
+  const previous = surveys.find(s => s.id === draft?.id)
+  if (previous) {
+    assert(previous.owner === user.id, '이미 사용 중인 설문 식별자입니다.')
+    assert(!previous.unpublishedAt, '공개를 내린 설문입니다. 새 설문을 등록해 주세요.')
+    return { id: previous.id }
+  }
+  validate(draft)
+  const ids = attachmentIds(draft.attachments)
+  const attachments: Attachment[] = []
+  for (const attachment of ids) {
+    const { rows } = await query(
+      'UPDATE sulmon_private.survey_attachments SET survey_id = $1 WHERE id = $2 AND owner = $3 AND survey_id IS NULL RETURNING id, name, kind',
+      [draft.id, attachment, user.id],
+    )
+    if (!rows.length) throw new Error('첨부 자료를 찾을 수 없습니다. 삭제 후 다시 올려 주세요.')
+    attachments.push(rows[0] as Attachment)
+  }
+  const { id, title, category, description, minutes, deadline, questions, prize, winners } = draft
+  surveys.push({
+    id, title: title.trim(), category, attachments, description: description.trim(), minutes, deadline: new Date(deadline).toISOString(),
+    mode: 'internal', url: '', questions: questions.map(cleanQuestion), prize, winners,
+    owner: user.id, created: new Date().toISOString(), entries: [], order: { ...order, status: '테스트 결제 완료', ...(checkoutId && { checkoutId }) }
+  })
+  await query("DELETE FROM sulmon_private.survey_archive WHERE owner = $1 AND kind = 'draft' AND id = $2", [user.id, id])
+  return { id }
+}
+
 export async function publish(user: User, draft: Draft, outcome: string) {
   return updateState(async (state, query) => {
-    const previous = state.surveys.find(s => s.id === draft?.id)
-    if (previous) {
-      assert(previous.owner === user.id, '이미 사용 중인 설문 식별자입니다.')
-      assert(!previous.unpublishedAt, '공개를 내린 설문입니다. 새 설문을 등록해 주세요.')
-      return { id: previous.id }
-    }
+    const existing = state.surveys.find(s => s.id === draft?.id)
+    if (existing) return publishSurvey(state.surveys, query, user, draft, existing.order)
     validate(draft)
     const order = quote(draft.prize, draft.winners)
     await paymentProvider.confirm(outcome)
-    const ids = attachmentIds(draft.attachments)
-    const attachments: Attachment[] = []
-    for (const attachment of ids) {
-      const { rows } = await query(
-        'UPDATE sulmon_private.survey_attachments SET survey_id = $1 WHERE id = $2 AND owner = $3 AND survey_id IS NULL RETURNING id, name, kind',
-        [draft.id, attachment, user.id],
-      )
-      if (!rows.length) throw new Error('첨부 자료를 찾을 수 없습니다. 삭제 후 다시 올려 주세요.')
-      attachments.push(rows[0] as Attachment)
-    }
-    const { id, title, category, description, minutes, deadline, questions, prize, winners } = draft
-    state.surveys.push({
-      id, title: title.trim(), category, attachments, description: description.trim(), minutes, deadline: new Date(deadline).toISOString(),
-      mode: 'internal', url: '', questions: questions.map(cleanQuestion), prize, winners,
-      owner: user.id, created: new Date().toISOString(), entries: [], order: { ...order, status: '테스트 결제 완료' }
-    })
-    await query("DELETE FROM sulmon_private.survey_archive WHERE owner = $1 AND kind = 'draft' AND id = $2", [user.id, id])
-    return { id }
+    return publishSurvey(state.surveys, query, user, draft, order)
   })
+}
+
+export async function prepareCheckout(user: User, draft: Draft) {
+  validate(draft)
+  attachmentIds(draft.attachments)
+  const order = quote(draft.prize, draft.winners)
+  const checkoutId = randomUUID()
+  await archiveQuery(
+    `INSERT INTO sulmon_private.survey_checkout (id, owner, draft, quote, status)
+     VALUES ($1, $2, $3, $4, 'pending')`,
+    [checkoutId, user.id, JSON.stringify(draft), JSON.stringify(order)],
+  )
+  return { checkoutId, quote: order }
+}
+
+export async function completeTestCheckout(user: User, id: unknown, outcome: unknown) {
+  assert(typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id), '결제 주문을 확인해 주세요.')
+  assert(outcome === 'success' || outcome === 'failure' || outcome === 'cancel', '테스트 결제 결과를 확인해 주세요.')
+  const result = await updateState(async (state, query) => {
+    const { rows: [checkout] } = await query(
+      'SELECT draft, quote, status FROM sulmon_private.survey_checkout WHERE id = $1 AND owner = $2 FOR UPDATE',
+      [id, user.id],
+    )
+    if (!checkout) throw new Error('결제 주문을 찾을 수 없습니다.')
+    const draft = checkout.draft as Draft
+    if (checkout.status === 'paid') return { id: draft.id }
+    if (outcome !== 'success') {
+      const message = outcome === 'cancel' ? '테스트 결제가 취소되었습니다.' : '테스트 결제에 실패했습니다. 다시 시도해 주세요.'
+      await query('UPDATE sulmon_private.survey_checkout SET status = $2, updated = now() WHERE id = $1',
+        [id, outcome === 'cancel' ? 'cancelled' : 'failed'])
+      return { error: message }
+    }
+    const previous = state.surveys.find(survey => survey.id === draft.id && survey.owner === user.id)
+    if (previous) {
+      assert(!previous.unpublishedAt, '공개를 내린 설문입니다. 새 설문을 등록해 주세요.')
+      return { id: previous.id }
+    }
+    await paymentProvider.confirm('success')
+    const published = await publishSurvey(state.surveys, query, user, draft, checkout.quote as Quote, id as string)
+    await query("UPDATE sulmon_private.survey_checkout SET status = 'paid', updated = now() WHERE id = $1", [id])
+    return published
+  })
+  if ('error' in result) throw new Error(result.error)
+  return result
 }
 export async function enter(user: User, id: string, answers: unknown) {
   return updateState(state => {

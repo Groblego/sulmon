@@ -9,12 +9,12 @@ import { readOnlyPreview } from './runtime'
 
 export type Entry = { id: string; user: string; email: string; status: '본인 신고 완료' | '승인'; answers: Answers; created: string }
 export type Stored = Survey & {
-  owner: string; order: Quote & { status: '테스트 결제 완료' }; entries: Entry[];
+  owner: string; order: Quote & { status: '테스트 결제 완료'; checkoutId?: string }; entries: Entry[];
   unpublishedAt?: string
   draw?: { winners: string[]; delivery: string; created: string }
 }
 type State = { surveys: Stored[] }
-type Query = (sql: string, args?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>
+export type Query = (sql: string, args?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>
 type Database = { query: Query; transaction: <T>(fn: (query: Query) => Promise<T>) => Promise<T> }
 
 async function connect(): Promise<Database> {
@@ -67,6 +67,11 @@ function database() {
       id text PRIMARY KEY, owner text NOT NULL, survey_id text,
       name text NOT NULL, kind text NOT NULL, mime text NOT NULL, content bytea NOT NULL,
       created timestamptz NOT NULL DEFAULT now()
+    )`)
+    await db.query(`CREATE TABLE IF NOT EXISTS sulmon_private.survey_checkout (
+      id text PRIMARY KEY, owner text NOT NULL, draft jsonb NOT NULL, quote jsonb NOT NULL,
+      status text NOT NULL CHECK (status IN ('pending', 'failed', 'cancelled', 'paid')),
+      updated timestamptz NOT NULL DEFAULT now()
     )`)
     return db
   })().catch(error => {

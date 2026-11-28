@@ -21,7 +21,8 @@ export default function Register({ storageKey }: { storageKey: string }) {
   const [uploading, setUploading] = useState(false)
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [step, setStep] = useState(0)
-  const [price, setPrice] = useState<Quote>()
+  const [checkout, setCheckout] = useState<{ checkoutId: string; quote: Quote }>()
+  const price = checkout?.quote
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [importUrl, setImportUrl] = useState<string>()
@@ -53,7 +54,7 @@ export default function Register({ storageKey }: { storageKey: string }) {
     setImportUrl(undefined)
     setStep(0)
     setError('')
-    setPrice(undefined)
+    setCheckout(undefined)
     setPreview(false)
     setAnswers({})
   }
@@ -86,7 +87,7 @@ export default function Register({ storageKey }: { storageKey: string }) {
       if (step === 1 && draft.mode === 'external') patch({ mode: 'internal', url: '' })
       if (step === 2) {
         setBusy(true)
-        setPrice(await send<Quote>({ action: 'quote', prize: draft.prize, quantity: draft.winners }))
+        setCheckout(await send<{ checkoutId: string; quote: Quote }>({ action: 'prepare-checkout', draft: { ...draft, mode: 'internal', url: '' } }))
       }
       setStep(step + 1)
       document.getElementById('survey-builder')?.scrollIntoView({ block: 'start' })
@@ -141,10 +142,11 @@ export default function Register({ storageKey }: { storageKey: string }) {
     finally { setImporting(false) }
   }
   async function pay(outcome: string) {
+    if (!checkout) return
     setBusy(true)
     setError('')
     try {
-      const { id } = await send<{id: string}>({ action: 'publish', draft: { ...draft, mode: 'internal', url: '' }, outcome })
+      const { id } = await send<{id: string}>({ action: 'complete-test-checkout', checkoutId: checkout.checkoutId, outcome })
       try { localStorage.removeItem(storageKey) } catch {}
       router.push('/surveys/' + id)
       router.refresh()
@@ -249,7 +251,7 @@ export default function Register({ storageKey }: { storageKey: string }) {
         patch({ mode: 'internal', questions: [...draft.questions, ...questions.map(q => ({
           ...q, id: identifier(), options: q.options.length ? q.options : ['', ''],
         }))] })
-        setPrice(undefined)
+        setCheckout(undefined)
         setPreview(false)
         setError('')
         if (step > 0) setStep(1)
