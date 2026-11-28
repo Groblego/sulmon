@@ -1,6 +1,7 @@
 import 'server-only'
 import { randomInt, randomUUID } from 'node:crypto'
 import { categories, isClosed, type Answer, type Answers, type Draft, type Question } from './domain'
+import { questionTypes } from './survey-workspace'
 import { updateState } from './db'
 import { attachmentIds, type Attachment } from './attachment-types'
 import { deliveryProvider, paymentProvider, quote } from './providers'
@@ -19,21 +20,23 @@ function validate(d: Draft) {
   assert(Array.isArray(d.questions) && d.questions.length > 0 && d.questions.length <= 50, '문항을 1~50개 추가해 주세요.')
   assert(new Set(d.questions.map(q => q?.id)).size === d.questions.length, '문항 식별자가 중복되었습니다.')
   for (const q of d.questions) {
-    assert(q && validId(q.id) && text(q.title, 200) && ['short', 'long', 'radio', 'check'].includes(q.type) && typeof q.required === 'boolean', '문항 유형과 질문을 확인해 주세요.')
+    assert(q && validId(q.id) && text(q.title, 200) && Object.hasOwn(questionTypes, q.type) && typeof q.required === 'boolean', '문항 유형과 질문을 확인해 주세요.')
+    assert(q.importIssue === undefined, 'Google Forms에서 가져온 검토 필요 항목을 먼저 확인해 주세요.')
     assert(q.description === undefined || (typeof q.description === 'string' && q.description.length <= 1000), '문항 설명을 확인해 주세요.')
     assert(q.allowOther === undefined || (typeof q.allowOther === 'boolean' && ['radio', 'check'].includes(q.type)), '기타 보기 설정을 확인해 주세요.')
     if (q.type === 'radio' || q.type === 'check') {
       assert(Array.isArray(q.options) && q.options.length + Number(!!q.allowOther) >= 2 && q.options.length + Number(!!q.allowOther) <= 20 && q.options.every(o => text(o, 150)) && new Set(q.options).size === q.options.length, '서로 다른 보기를 2~20개 입력해 주세요.')
     }
   }
+  assert(d.questions.some(q => q.type !== 'info'), '응답 문항을 하나 이상 추가해 주세요.')
 }
 function cleanQuestion(q: Question): Question {
-  return { id: q.id, type: q.type, title: q.title.trim(), ...(q.description?.trim() && { description: q.description.trim() }), required: q.required, ...(q.allowOther && { allowOther: true }), options: ['radio', 'check'].includes(q.type) ? q.options : [] }
+  return { id: q.id, type: q.type, title: q.title.trim(), ...(q.description?.trim() && { description: q.description.trim() }), required: q.type !== 'info' && q.required, ...(q.allowOther && { allowOther: true }), options: ['radio', 'check'].includes(q.type) ? q.options : [] }
 }
 function validateAnswers(questions: Question[], values: unknown): Answers {
   assert(values && typeof values === 'object' && !Array.isArray(values), '응답을 확인해 주세요.')
   const record = values as Answers
-  const answers = Object.fromEntries(questions.map<[string, Answer]>(q => {
+  const answers = Object.fromEntries(questions.filter(q => q.type !== 'info').map<[string, Answer]>(q => {
     const value = Object.hasOwn(record, q.id) ? record[q.id] : q.type === 'check' ? [] : ''
     const error = '응답을 확인해 주세요. ' + q.title
     if (value && typeof value === 'object' && !Array.isArray(value)) {

@@ -2,18 +2,24 @@
 import type { Answer, Answers, Question } from '@/lib/domain'
 
 export default function QuestionForm({ questions, answers, onChange }: { questions: Question[]; answers: Answers; onChange: (answers: Answers) => void }) {
-  return <div className="field-stack">{questions.map((q, i) => {
+  let number = 0
+  return <div className="field-stack">{questions.map(q => {
+    if (q.type === 'info') return <section className="question field-stack" key={q.id}>
+      <h3>{q.title}</h3>
+      {q.description && <p className="whitespace-pre-line">{q.description}</p>}
+    </section>
+    number++
     const selected = answers[q.id]
     const other = selected && typeof selected === 'object' && !Array.isArray(selected) ? selected : undefined
     const choices = other?.choices ?? (Array.isArray(selected) ? selected : [])
     const change = (value: Answer) => onChange({ ...answers, [q.id]: value })
-    const heading = <>{i + 1}. {q.title || '제목 없는 문항'} {q.required && <span className="required" aria-label="필수">*</span>}</>
+    const heading = <>{number}. {q.title || '제목 없는 문항'} {q.required && <span className="required" aria-label="필수">*</span>}</>
     if (q.type === 'short' || q.type === 'long') {
-      return <label key={q.id} className="field question"><span>{heading}</span>{q.description && <small>{q.description}</small>}{q.type === 'short'
+      return <label key={q.id} className="field question"><span>{heading}</span>{q.description && <small className="whitespace-pre-line">{q.description}</small>}{q.type === 'short'
         ? <input required={q.required} value={typeof selected === 'string' ? selected : ''} maxLength={500} onChange={e => change(e.target.value)} placeholder="응답을 입력하세요"/>
         : <textarea required={q.required} value={typeof selected === 'string' ? selected : ''} maxLength={5000} onChange={e => change(e.target.value)} placeholder="응답을 입력하세요"/>}</label>
     }
-    return <fieldset className="question" key={q.id}><legend>{heading}</legend>{q.description && <p>{q.description}</p>}
+    return <fieldset className="question" key={q.id}><legend>{heading}</legend>{q.description && <p className="whitespace-pre-line">{q.description}</p>}
       {q.options.map((option, index) => <label className="choice" key={index}>
         <input type={q.type === 'radio' ? 'radio' : 'checkbox'} name={q.id} value={option}
           required={q.type === 'radio' && q.required} checked={q.type === 'radio' ? selected === option : choices.includes(option)}

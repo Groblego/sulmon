@@ -77,7 +77,10 @@ export default function Register({ storageKey }: { storageKey: string }) {
         throw new Error('입력한 링크를 가져오려면 Google Forms 가져오기를 눌러 주세요. 직접 작성하려면 링크를 지워 주세요.')
       }
       if (step === 0 && (!draft.title.trim() || !draft.description.trim() || !(Date.parse(draft.deadline) > Date.now()))) throw new Error('제목, 설명과 미래 마감 일시를 입력해 주세요.')
-      if (step === 1 && (!draft.questions.length || draft.questions.some(q =>
+      if (step === 1 && draft.questions.some(q => q.importIssue)) {
+        throw new Error('Google Forms에서 가져온 검토 필요 항목을 먼저 확인해 주세요.')
+      }
+      if (step === 1 && (!draft.questions.some(q => q.type !== 'info') || draft.questions.some(q =>
         !q.title.trim() || ((q.type === 'radio' || q.type === 'check') && (q.options.length + Number(!!q.allowOther) < 2 || q.options.some(o => !o.trim()) || new Set(q.options).size !== q.options.length))
       ))) throw new Error('문항을 추가하고 질문과 서로 다른 보기 두 개 이상을 입력해 주세요.')
       if (step === 1 && draft.mode === 'external') patch({ mode: 'internal', url: '' })
@@ -181,18 +184,25 @@ export default function Register({ storageKey }: { storageKey: string }) {
       </fieldset>}
       {editingQuestions && <fieldset className="field-stack" disabled={importing || uploading}>
           {step === 0 && <legend>문항 확인 및 편집 ({draft.questions.length}개)</legend>}
+          {draft.questions.some(q => q.importIssue) && <p className="notice" role="status">
+            가져오지 못한 설정이 있습니다. 표시된 항목의 문항 유형과 응답 방식을 수정한 뒤 확인해 주세요.
+          </p>}
           {draft.questions.map((q, index) => <div className="question-editor field-stack" key={q.id}>
-            <div className="editor-header"><strong>문항 {index + 1}</strong><div className="actions">
+            <div className="editor-header"><strong>{q.type === 'info' ? '안내문' : '문항'} {index + 1}</strong><div className="actions">
               <button type="button" className="icon-button" aria-label="위로 이동" disabled={!index} onClick={() => move(index, -1)}><ArrowUp size={16}/></button>
               <button type="button" className="icon-button" aria-label="아래로 이동" disabled={index === draft.questions.length - 1} onClick={() => move(index, 1)}><ArrowDown size={16}/></button>
               <button type="button" className="icon-button" aria-label="문항 삭제" onClick={() => patch({ questions: draft.questions.filter(x => x.id !== q.id) })}><Trash2 size={16}/></button>
             </div></div>
-            <label className="field">질문<input required value={q.title} maxLength={200} onChange={e => updateQuestion(index, { title: e.target.value })}/></label>
-            <label className="field">문항 설명 (선택)<input value={q.description ?? ''} maxLength={1000} onChange={e => updateQuestion(index, { description: e.target.value })}/></label>
+            {q.importIssue && <div className="notice field-stack">
+              <p>{q.importIssue} 제목과 설명을 확인하고 필요한 보기를 직접 추가해 주세요.</p>
+              <div className="actions"><button type="button" className="button outline" onClick={() => updateQuestion(index, { importIssue: undefined })}>이 항목 확인 완료</button></div>
+            </div>}
+            <label className="field">{q.type === 'info' ? '안내 제목' : '질문'}<input required value={q.title} maxLength={200} onChange={e => updateQuestion(index, { title: e.target.value })}/></label>
+            <label className="field">문항 설명 (선택)<textarea rows={2} value={q.description ?? ''} maxLength={1000} onChange={e => updateQuestion(index, { description: e.target.value })}/></label>
             <div className="field-row"><label className="field">문항 유형<select value={q.type} onChange={e => {
               const type = e.target.value as Question['type']
-              updateQuestion(index, { type, allowOther: type === 'radio' || type === 'check' ? q.allowOther : undefined })
-            }}>{Object.entries(types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label><label className="choice"><input type="checkbox" checked={q.required} onChange={e => updateQuestion(index, { required: e.target.checked })}/>필수 응답</label></div>
+              updateQuestion(index, { type, required: type !== 'info' && q.required, allowOther: type === 'radio' || type === 'check' ? q.allowOther : undefined })
+            }}>{Object.entries(types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>{q.type !== 'info' && <label className="choice"><input type="checkbox" checked={q.required} onChange={e => updateQuestion(index, { required: e.target.checked })}/>필수 응답</label>}</div>
             {(q.type === 'radio' || q.type === 'check') && <div className="field-stack">
               {q.options.map((option, i) => <div key={i} className="option-row"><label className="field">보기 {i + 1}<input required maxLength={150} value={option} onChange={e => updateQuestion(index, { options: q.options.map((o, j) => j === i ? e.target.value : o) })}/></label><button type="button" className="icon-button" aria-label={'보기 ' + (i + 1) + ' 삭제'} disabled={q.options.length + Number(!!q.allowOther) <= 2} onClick={() => updateQuestion(index, { options: q.options.filter((_, j) => j !== i) })}><Trash2 size={16}/></button></div>)}
               <button type="button" className="button outline" disabled={q.options.length + Number(!!q.allowOther) >= 20} onClick={() => updateQuestion(index, { options: [...q.options, ''] })}>보기 추가</button>

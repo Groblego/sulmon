@@ -1,7 +1,7 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { reserveGeneration, saveItem } from './survey-archive'
-import { maxGeneratedQuestions, maxPromptLength, questionTypes, type SuggestedQuestion } from './survey-workspace'
+import { maxGeneratedQuestions, maxPromptLength, answerQuestionTypes, type SuggestedQuestion } from './survey-workspace'
 
 const instructions = [
   '당신은 설문 문항 편집 도우미입니다. 사용자가 요청한 문항 수를 정확히 맞추세요.',
@@ -20,7 +20,7 @@ const schema = {
         type: 'object', additionalProperties: false, required: ['title', 'type', 'required', 'options'],
         properties: {
           title: { type: 'string' },
-          type: { type: 'string', enum: Object.keys(questionTypes) },
+          type: { type: 'string', enum: Object.keys(answerQuestionTypes) },
           required: { type: 'boolean' },
           options: { type: 'array', items: { type: 'string' } },
         },
@@ -34,7 +34,7 @@ function validateQuestions(value: unknown, count: number): SuggestedQuestion[] {
   if (!Array.isArray(questions) || questions.length !== count) throw new Error('문항 수가 일치하지 않습니다.')
   return questions.map(question => {
     if (!question || typeof question.title !== 'string' || !question.title.trim() ||
-        question.title.trim().length > 200 || !Object.hasOwn(questionTypes, question.type) ||
+        question.title.trim().length > 200 || !Object.hasOwn(answerQuestionTypes, question.type) ||
         typeof question.required !== 'boolean' || !Array.isArray(question.options)) throw new Error('문항 형식이 올바르지 않습니다.')
     const type = question.type as SuggestedQuestion['type']
     const options: string[] = []

@@ -11,7 +11,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{id: 
   const { id } = await params
   const s = (await readState()).surveys.find(s => s.id === id && s.owner === user.id && s.mode === 'internal')
   if (!s) return new Response('설문을 찾을 수 없습니다.', { status: 404 })
-  const rows = [['이메일', '제출 일시', ...s.questions.map(q => q.title)], ...s.entries.map(e => [e.email, e.created, ...s.questions.map(q => {
+  const questions = s.questions.filter(q => q.type !== 'info')
+  const rows = [['이메일', '제출 일시', ...questions.map(q => q.title)], ...s.entries.map(e => [e.email, e.created, ...questions.map(q => {
     const value = e.answers[q.id]
     if (value && typeof value === 'object' && !Array.isArray(value)) return [...value.choices, '기타: ' + value.other].join(' / ')
     return Array.isArray(value) ? value.join(' / ') : value || ''

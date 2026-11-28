@@ -7,7 +7,7 @@ export const prizes = {
   delivery: { name: '배달 모바일 상품권', unit: 10000, kind: 'delivery', label: '배달 상품권' },
 } as const
 export type Prize = keyof typeof prizes
-export type Question = { id: string; title: string; description?: string; type: 'short' | 'long' | 'radio' | 'check'; required: boolean; options: string[]; allowOther?: boolean }
+export type Question = { id: string; title: string; description?: string; type: 'short' | 'long' | 'radio' | 'check' | 'info'; required: boolean; options: string[]; allowOther?: boolean; importIssue?: string }
 export type Draft = {
   id: string; title: string; category: typeof categories[number]; description: string; minutes: number;
   attachments?: Attachment[];

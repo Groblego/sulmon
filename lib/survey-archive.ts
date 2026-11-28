@@ -20,12 +20,13 @@ function normalizeDraft(draft: Draft): Draft {
   const { id, title, category, description, minutes, deadline, mode, url, prize, winners } = draft
   const questions = draft.questions.map(q => {
     if (!q || !validId(q.id) || !boundedText(q.title, 200) || !Object.hasOwn(questionTypes, q.type) ||
+        (q.importIssue !== undefined && !boundedText(q.importIssue, 300)) ||
         (q.description !== undefined && !boundedText(q.description, 1000)) || typeof q.required !== 'boolean' || !Array.isArray(q.options) ||
         (q.allowOther !== undefined && (typeof q.allowOther !== 'boolean' || !['radio', 'check'].includes(q.type))) ||
         q.options.length + Number(!!q.allowOther) > 20 || !q.options.every(o => boundedText(o, 150))) {
       throw new Error('임시 설문 문항을 확인해 주세요.')
     }
-    return { id: q.id, title: q.title, ...(q.description !== undefined && { description: q.description }), type: q.type, required: q.required, ...(q.allowOther && { allowOther: true }), options: q.options }
+    return { id: q.id, title: q.title, ...(q.importIssue !== undefined && { importIssue: q.importIssue }), ...(q.description !== undefined && { description: q.description }), type: q.type, required: q.required, ...(q.allowOther && { allowOther: true }), options: q.options }
   })
   if (new Set(questions.map(q => q.id)).size !== questions.length) throw new Error('문항 식별자가 중복되었습니다.')
   const ids = attachmentIds(draft.attachments)
