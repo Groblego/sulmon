@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { ArrowRight, Ticket } from 'lucide-react'
+import { ArrowRight, Gift, Ticket } from 'lucide-react'
 import { currentUser } from '@/lib/auth'
 import { readState, type Entry, type Stored } from '@/lib/db'
 import { isClosed, prizes } from '@/lib/domain'
@@ -29,7 +29,10 @@ export default async function EntriesPage() {
     .sort((a, b) => Date.parse(b.entry.created) - Date.parse(a.entry.created))
 
   return <main className="wrap inner">
-    <header className="page-heading"><h1>내 응모함</h1><p>내가 응모한 설문의 승인 상태와 추첨 결과를 확인하세요.</p></header>
+    <header className="page-heading results-heading">
+      <div><h1>내 응모함</h1><p>내가 응모한 설문의 승인 상태와 추첨 결과를 확인하세요.</p></div>
+      <Link className="button outline" href="/prizes"><Gift size={16}/>내 경품함</Link>
+    </header>
     {entries.length === 0 ? <section className="panel entry-empty">
       <Ticket size={24} aria-hidden="true"/>
       <h2>아직 응모한 설문이 없어요</h2>
