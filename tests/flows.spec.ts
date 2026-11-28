@@ -104,7 +104,12 @@ test('외부 설문, 결제 중복 방지, 본인 신고·등록자 승인·마�
   const path = new URL(page.url()).pathname
   const baseURL = new URL(page.url()).origin
   await guest.route('https://example.com/', route => route.fulfill({ body: 'External form' }))
-  await signIn(guest, '참여자', path)
+  await guest.goto('/entries')
+  await expect(guest).toHaveURL('/login?next=/entries')
+  await signIn(guest, '참여자', '/entries')
+  await expect(guest.getByRole('heading', {name:'내 응모함'})).toBeVisible()
+  await expect(guest.getByRole('heading', {name:'외부 작성 테스트'})).toHaveCount(0)
+  await guest.goto(path)
   await guest.getByRole('button', {name:'참여하기'}).click()
   await expect(guest.getByRole('link', {name:'원본 설문 열기'})).toHaveAttribute('target','_self')
   await guest.getByRole('link', {name:'원본 설문 열기'}).click()
@@ -112,12 +117,20 @@ test('외부 설문, 결제 중복 방지, 본인 신고·등록자 승인·마�
   await guest.goto(baseURL + path + '?participate=1')
   await guest.getByRole('button', {name:'응답 완료', exact:true}).click()
   await expect(guest.getByText('응답 완료를 알렸어요')).toBeVisible()
+  await guest.getByRole('link', {name:'내 응모함 보기'}).click()
+  const entry = guest.getByRole('listitem').filter({hasText:'외부 작성 테스트'})
+  await expect(entry.getByText('승인 대기')).toBeVisible()
+  await page.goto('/entries')
+  await expect(page.getByText('아직 응모한 설문이 없어요')).toBeVisible()
   await page.goto('/mine')
   const managed = page.locator('details').filter({hasText:'외부 작성 테스트'})
   await managed.locator('summary').click()
   await expect(managed.getByText('본인 신고 완료')).toBeVisible()
   await managed.getByRole('button', {name:'승인'}).click()
   await expect(managed.getByText('승인', {exact: true})).toBeVisible()
+
+  await guest.reload()
+  await expect(entry.getByText('추첨 예정')).toBeVisible()
 
   const deadline = Date.now() + 8000
   const id = randomUUID()
@@ -148,6 +161,12 @@ test('외부 설문, 결제 중복 방지, 본인 신고·등록자 승인·마�
   const repeated = await (await post(page, { action:'draw', id })).json()
   expect(repeated.winners).toHaveLength(1)
   expect(repeated.delivery).toBe('테스트 발송 완료')
+  await guest.setViewportSize({width: 320, height: 720})
+  await guest.getByRole('link', {name:'내 응모함', exact:true}).click()
+  const drawnEntry = guest.getByRole('listitem').filter({hasText:'추첨 테스트'})
+  await expect(drawnEntry.getByText('당첨', {exact:true})).toBeVisible()
+  await expect(drawnEntry.getByText('추첨일')).toBeVisible()
+  expect(await guest.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
   await guest.close()
 })
 
