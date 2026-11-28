@@ -24,7 +24,7 @@ Invoke-RestMethod 'http://localhost:3000/api/health'
 
 1. Supabase에서 프로젝트를 만듭니다. **Project Settings → API Keys**에서 프로젝트 URL과 publishable key를 확인합니다.
 2. **Connect → Transaction pooler**에서 Vercel 서버리스용 Postgres URI를 복사합니다. 비밀번호의 예약 문자는 URL 인코딩합니다. TLS 검증을 사용하려면 URI에 `?sslmode=verify-full`을 붙입니다. URI에 다른 쿼리 파라미터가 있으면 `&sslmode=verify-full`을 쓰고, sslmode가 이미 있다면 해당 값을 바꿉니다.
-3. **Authentication → Sign In / Providers**에서 Email 로그인과 가입 설정을 확인합니다. 서버가 최초로 접속할 때 `sulmon_private` 스키마와 테이블을 생성하므로 처음 사용하는 DB 계정에는 생성 권한이 필요합니다.
+3. **Authentication → Sign In / Providers**에서 Email 제공업체는 끄고 Google을 설정합니다. 서버가 최초로 접속할 때 `sulmon_private` 스키마와 테이블을 생성하므로 처음 사용하는 DB 계정에는 생성 권한이 필요합니다.
 4. PowerShell에서 로컬 환경 파일을 엽니다.
 
 ```powershell
@@ -42,7 +42,7 @@ SEED_DEMO=true
 ENABLE_GOOGLE_LOGIN=false
 ```
 
-개발 서버를 Ctrl+C로 종료한 다음 `npm.cmd run dev`를 실행하고 상태 API를 다시 확인합니다. `mode = postgres`, `database = True`, `auth = True`가 나오면 DB 읽기와 인증 설정 감지가 된 것입니다. 회원가입과 로그인을 직접 시도해 인증도 확인하세요.
+개발 서버를 Ctrl+C로 종료한 다음 `npm.cmd run dev`를 실행하고 상태 API를 다시 확인합니다. `mode = postgres`, `database = True`, `auth = True`가 나오면 DB 읽기와 인증 설정 감지가 된 것입니다. 아래 Google 제공업체 설정을 마친 뒤 실제 Google 계정으로 인증을 확인하세요.
 
 ## 3. Google 로그인 연결
 

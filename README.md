@@ -33,7 +33,7 @@ npm test
 
 ## Supabase 및 배포
 
-[.env.example](.env.example)을 참고해 Supabase Auth 이메일 로그인과 확인 메일을 활성화하고 프로젝트 URL과 publishable key를 설정합니다. 가입 확인 메일에 사용할 사이트 URL을 서비스 주소로 등록하세요. 서버 전용 환경 변수 `DATABASE_URL`에는 Postgres 접속 정보와 TLS 설정을 넣습니다. 데이터는 Supabase REST API에 노출하지 않는 sulmon_private 스키마에 저장됩니다. 최초 실행에서 스키마와 테이블을 생성하므로 초기화에 필요한 DB 권한을 부여하세요. `APP_URL`을 공개 HTTPS 주소로 설정하면 설문별 Open Graph 이미지와 정규 URL에 그 주소가 사용됩니다. 설정 후 `npm run build`와 `npm start`를 실행하세요.
+[.env.example](.env.example)을 참고해 Supabase Auth에서 Google 제공업체를 활성화하고 프로젝트 URL과 publishable key를 설정합니다. Google 전용으로 사용하려면 Supabase의 Email 제공업체도 끄세요. 서버 전용 환경 변수 `DATABASE_URL`에는 Postgres 접속 정보와 TLS 설정을 넣습니다. 데이터는 Supabase REST API에 노출하지 않는 sulmon_private 스키마에 저장됩니다. 최초 실행에서 스키마와 테이블을 생성하므로 초기화에 필요한 DB 권한을 부여하세요. `APP_URL`을 공개 HTTPS 주소로 설정하면 설문별 Open Graph 이미지와 정규 URL에 그 주소가 사용됩니다. 설정 후 `npm run build`와 `npm start`를 실행하세요.
 
 PGlite와 데모 인증은 단일 프로세스 시안용입니다. 프로덕션 모드의 테스트 빌드를 데모로 실행할 때는 `DEMO_MODE=true`를 명시하세요. 현재 MVP는 DB 쓰기를 단일 트랜잭션으로 직렬화합니다. 처리량이 중요해지면 설문, 응모, 주문과 추첨을 독립 테이블로 분리할 수 있습니다.
 

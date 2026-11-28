@@ -48,6 +48,12 @@ test('Google PKCE 로그인, 설문 복귀, 취소 및 인앱 안내', async ({ 
     const target = '/surveys/campus-life?participate=1'
     const login = origin + '/login?next=' + encodeURIComponent(target)
     await page.goto(login)
+    await expect(page.getByLabel('비밀번호')).toHaveCount(0)
+    const emailLogin = await page.request.post(origin + '/api/service', {
+      data: { action: 'login', email: 'tester@example.test', password: 'test-password' }
+    })
+    expect(emailLogin.status()).toBe(400)
+    expect(await emailLogin.json()).toEqual({ error: 'Google로 계속하기를 이용해 주세요.' })
     await page.getByRole('button', { name: 'Google로 계속하기' }).click()
     await page.waitForURL(url => url.origin === supabase && url.pathname === '/auth/v1/authorize')
     const parameters = new URL(page.url()).searchParams

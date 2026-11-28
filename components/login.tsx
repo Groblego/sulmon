@@ -16,10 +16,10 @@ export default function Login({ demo, googleOrigin, googleError, loggedIn, next 
     setBusy(true)
     setMessage('')
     try {
-      const result = await send<{ confirmation?: boolean; url?: string }>({ action, ...params })
+      const result = await send<{ url?: string }>({ action, ...params })
       if (result.url) { window.location.assign(result.url); return }
-      if (result.confirmation) setMessage('가입 확인 이메일을 확인한 뒤 이 화면에서 로그인해 주세요.')
-      else { router.replace(action === 'logout' ? '/login' : next); router.refresh() }
+      router.replace(action === 'logout' ? '/login' : next)
+      router.refresh()
     } catch (error) { setMessage((error as Error).message) }
     finally { setBusy(false) }
   }
@@ -49,20 +49,12 @@ export default function Login({ demo, googleOrigin, googleError, loggedIn, next 
         <p className="notice">데모 환경입니다. 테스트용 계정을 선택하세요.</p>
         <button className="button primary" disabled={busy} onClick={() => act('login', { account: 'owner' })}>등록자 데모로 로그인</button>
         <button className="button outline" disabled={busy} onClick={() => act('login', { account: 'guest' })}>참여자 데모로 로그인</button>
-      </div> : <form className="field-stack" onSubmit={e => {
-        e.preventDefault()
-        const data = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter!)
-        act('login', { email: data.get('email'), password: data.get('password'), signup: data.get('signup') === 'true' })
-      }}>
-        <label className="field">이메일<input type="email" name="email" required autoComplete="email"/></label>
-        <label className="field">비밀번호<input type="password" name="password" minLength={6} required autoComplete="current-password"/></label>
-        <div className="actions"><button className="button primary" disabled={busy}>로그인</button><button className="button outline" disabled={busy} name="signup" value="true">회원가입</button></div>
-      </form>}
+      </div> : !googleOrigin ? <p className="notice">Google 로그인을 준비 중입니다.</p> : null}
     {googleOrigin && !loggedIn && (inApp ? <div className="field-stack">
       <p className="notice">Google 로그인은 Safari나 Chrome에서 진행하세요. 주소를 복사해 기본 브라우저에서 열면 원래 설문으로 돌아갈 수 있어요.</p>
       <button className="button outline" onClick={copyGooglePage}>로그인 주소 복사</button>
       {copyText && <label className="field">로그인 주소<input readOnly value={copyText} onFocus={e => e.target.select()}/></label>}
-    </div> : <button className="button outline" disabled={busy} onClick={startGoogle}>Google로 계속하기</button>)}
+    </div> : <button className="button primary" disabled={busy} onClick={startGoogle}>Google로 계속하기</button>)}
     {(message || (!busy && errorMessage)) && <p role="status" className="notice">{message || errorMessage}</p>}
   </section>
 }

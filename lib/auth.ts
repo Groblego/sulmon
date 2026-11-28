@@ -48,17 +48,11 @@ export async function currentUser() {
   return { id: 'demo-' + account, email: accounts[account as keyof typeof accounts] }
 }
 export async function login(body: Record<string, unknown>) {
-  if (supabaseConfigured) {
-    const client = await supabase()
-    const credentials = { email: String(body.email || ''), password: String(body.password || '') }
-    const { data, error } = body.signup ? await client.auth.signUp(credentials) : await client.auth.signInWithPassword(credentials)
-    if (error) throw new Error('인증에 실패했습니다. 이메일과 비밀번호를 확인해 주세요.')
-    return { confirmation: !data.session }
-  }
-  if (!demoEnabled || typeof body.account !== 'string' || !Object.hasOwn(accounts, body.account)) throw new Error('로그인 방식을 선택해 주세요.')
+  if (!demoEnabled) throw new Error('Google로 계속하기를 이용해 주세요.')
+  if (typeof body.account !== 'string' || !Object.hasOwn(accounts, body.account)) throw new Error('테스트용 계정을 선택해 주세요.')
   const value = body.account + '.' + (Date.now() + 86400000)
   ;(await cookies()).set('sulmon-demo', value + '.' + sign(value), { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 86400, secure: process.env.APP_URL?.startsWith('https://') })
-  return { confirmation: false }
+  return {}
 }
 export async function logout() {
   if (supabaseConfigured) await (await supabase()).auth.signOut()
