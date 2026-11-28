@@ -19,6 +19,14 @@ export default function QuestionForm({ questions, answers, onChange }: { questio
         ? <input required={q.required} value={typeof selected === 'string' ? selected : ''} maxLength={500} onChange={e => change(e.target.value)} placeholder="응답을 입력하세요"/>
         : <textarea required={q.required} value={typeof selected === 'string' ? selected : ''} maxLength={5000} onChange={e => change(e.target.value)} placeholder="응답을 입력하세요"/>}</label>
     }
+    if (q.type === 'dropdown') return <label key={q.id} className="field question">
+      <span>{heading}</span>
+      {q.description && <small className="whitespace-pre-line">{q.description}</small>}
+      <select name={q.id} required={q.required} value={typeof selected === 'string' ? selected : ''} onChange={e => change(e.target.value)}>
+        <option value="">선택해 주세요</option>
+        {q.options.filter(option => option.trim()).map((option, index) => <option key={index} value={option}>{option}</option>)}
+      </select>
+    </label>
     return <fieldset className="question" key={q.id}><legend>{heading}</legend>{q.description && <p className="whitespace-pre-line">{q.description}</p>}
       {q.options.map((option, index) => <label className="choice" key={index}>
         <input type={q.type === 'radio' ? 'radio' : 'checkbox'} name={q.id} value={option}

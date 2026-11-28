@@ -8,7 +8,7 @@ import Attachments from './attachments'
 import { attachmentTypes, maxAttachments, maxAttachmentBytes, type Attachment } from '@/lib/attachment-types'
 import SurveyAssistant from './survey-assistant'
 import { maxQuestions, questionTypes as types } from '@/lib/survey-workspace'
-import { categories, prizes, won, type Answers, type Draft, type Prize, type Question, type Quote } from '@/lib/domain'
+import { categories, hasChoices, prizes, won, type Answers, type Draft, type Prize, type Question, type Quote } from '@/lib/domain'
 import { send } from '@/lib/client'
 import type { ImportedForm } from '@/lib/google-forms'
 
@@ -81,7 +81,7 @@ export default function Register({ storageKey }: { storageKey: string }) {
         throw new Error('Google Forms에서 가져온 검토 필요 항목을 먼저 확인해 주세요.')
       }
       if (step === 1 && (!draft.questions.some(q => q.type !== 'info') || draft.questions.some(q =>
-        !q.title.trim() || ((q.type === 'radio' || q.type === 'check') && (q.options.length + Number(!!q.allowOther) < 2 || q.options.some(o => !o.trim()) || new Set(q.options).size !== q.options.length))
+        !q.title.trim() || (hasChoices(q.type) && (q.options.length + Number(!!q.allowOther) < 2 || q.options.some(o => !o.trim()) || new Set(q.options).size !== q.options.length))
       ))) throw new Error('문항을 추가하고 질문과 서로 다른 보기 두 개 이상을 입력해 주세요.')
       if (step === 1 && draft.mode === 'external') patch({ mode: 'internal', url: '' })
       if (step === 2) {
@@ -201,13 +201,17 @@ export default function Register({ storageKey }: { storageKey: string }) {
             <label className="field">문항 설명 (선택)<textarea rows={2} value={q.description ?? ''} maxLength={1000} onChange={e => updateQuestion(index, { description: e.target.value })}/></label>
             <div className="field-row"><label className="field">문항 유형<select value={q.type} onChange={e => {
               const type = e.target.value as Question['type']
-              updateQuestion(index, { type, required: type !== 'info' && q.required, allowOther: type === 'radio' || type === 'check' ? q.allowOther : undefined })
+              updateQuestion(index, {
+                type, required: type !== 'info' && q.required,
+                allowOther: type === 'radio' || type === 'check' ? q.allowOther : undefined,
+                options: type === 'dropdown' && q.options.length < 2 ? [...q.options, ...Array<string>(2 - q.options.length).fill('')] : q.options,
+              })
             }}>{Object.entries(types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>{q.type !== 'info' && <label className="choice"><input type="checkbox" checked={q.required} onChange={e => updateQuestion(index, { required: e.target.checked })}/>필수 응답</label>}</div>
-            {(q.type === 'radio' || q.type === 'check') && <div className="field-stack">
+            {hasChoices(q.type) && <div className="field-stack">
               {q.options.map((option, i) => <div key={i} className="option-row"><label className="field">보기 {i + 1}<input required maxLength={150} value={option} onChange={e => updateQuestion(index, { options: q.options.map((o, j) => j === i ? e.target.value : o) })}/></label><button type="button" className="icon-button" aria-label={'보기 ' + (i + 1) + ' 삭제'} disabled={q.options.length + Number(!!q.allowOther) <= 2} onClick={() => updateQuestion(index, { options: q.options.filter((_, j) => j !== i) })}><Trash2 size={16}/></button></div>)}
               <button type="button" className="button outline" disabled={q.options.length + Number(!!q.allowOther) >= 20} onClick={() => updateQuestion(index, { options: [...q.options, ''] })}>보기 추가</button>
-              <label className="choice"><input type="checkbox" checked={!!q.allowOther} disabled={!q.allowOther && q.options.length >= 20}
-                onChange={e => updateQuestion(index, { allowOther: e.target.checked })}/>기타 (직접 입력) 허용</label>
+              {q.type !== 'dropdown' && <label className="choice"><input type="checkbox" checked={!!q.allowOther} disabled={!q.allowOther && q.options.length >= 20}
+                onChange={e => updateQuestion(index, { allowOther: e.target.checked })}/>기타 (직접 입력) 허용</label>}
             </div>}
           </div>)}
           <div className="actions">

@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import { ArrowLeft, Download } from 'lucide-react'
 import { currentUser } from '@/lib/auth'
 import { readState } from '@/lib/db'
-import { isClosed } from '@/lib/domain'
+import { hasChoices, isClosed, isSingleChoice } from '@/lib/domain'
 import { questionTypes } from '@/lib/survey-workspace'
 
 export default async function SurveyResultsPage({ params }: { params: Promise<{ id: string }> }) {
@@ -31,7 +31,7 @@ export default async function SurveyResultsPage({ params }: { params: Promise<{ 
     {total === 0 && <p className="notice">아직 제출된 응답이 없습니다.</p>}
     <div className="results-questions">
       {questions.map((q, index) => {
-        const choiceQuestion = q.type === 'radio' || q.type === 'check'
+        const choiceQuestion = hasChoices(q.type)
         const counts = new Map(q.options.map(option => [option, 0]))
         const written: { id: string; text: string }[] = []
         let answered = 0
@@ -40,7 +40,7 @@ export default async function SurveyResultsPage({ params }: { params: Promise<{ 
           if (choiceQuestion) {
             const other = value && typeof value === 'object' && !Array.isArray(value) ? value : undefined
             const selections = other?.choices ?? ( q.type === 'check' && Array.isArray(value) ? value :
-              q.type === 'radio' && typeof value === 'string' ? [value] : [])
+              isSingleChoice(q.type) && typeof value === 'string' ? [value] : [])
             const valid = [...new Set(selections)].filter(option => counts.has(option))
             if (other) written.push({ id: entry.id, text: other.other })
             if (valid.length || other) answered++

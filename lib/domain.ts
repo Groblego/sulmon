@@ -7,7 +7,15 @@ export const prizes = {
   delivery: { name: '배달 모바일 상품권', unit: 10000, kind: 'delivery', label: '배달 상품권' },
 } as const
 export type Prize = keyof typeof prizes
-export type Question = { id: string; title: string; description?: string; type: 'short' | 'long' | 'radio' | 'check' | 'info'; required: boolean; options: string[]; allowOther?: boolean; importIssue?: string }
+export type Question = { id: string; title: string; description?: string; type: 'short' | 'long' | 'radio' | 'check' | 'dropdown' | 'info'; required: boolean; options: string[]; allowOther?: boolean; importIssue?: string }
+export function isSingleChoice(type: Question['type'] | undefined): type is 'radio' | 'dropdown' {
+  return type === 'radio' || type === 'dropdown'
+}
+
+export function hasChoices(type: Question['type'] | undefined): type is 'radio' | 'check' | 'dropdown' {
+  return type === 'check' || isSingleChoice(type)
+}
+
 export type Draft = {
   id: string; title: string; category: typeof categories[number]; description: string; minutes: number;
   attachments?: Attachment[];

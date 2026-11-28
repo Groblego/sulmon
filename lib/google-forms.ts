@@ -1,6 +1,6 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
-import type { Question } from './domain'
+import { hasChoices, type Question } from './domain'
 import { maxQuestions } from './survey-workspace'
 
 export type ImportedForm = { title: string; description: string; questions: Question[] }
@@ -8,7 +8,7 @@ export type ImportedForm = { title: string; description: string; questions: Ques
 const invalidLink = '응답용 Google Forms 링크(docs.google.com 또는 forms.gle)를 입력해 주세요.'
 const unavailable = 'Google Forms를 열 수 없습니다. 로그인 없이 응답할 수 있는 공개 링크인지 확인해 주세요.'
 const shortLinkUnavailable = 'Google Forms 단축 링크를 열 수 없습니다. 브라우저에서 링크를 연 뒤 주소창의 docs.google.com 응답 주소를 붙여넣어 주세요.'
-const types: Partial<Record<number, Question['type']>> = { 0: 'short', 1: 'long', 2: 'radio', 3: 'radio', 4: 'check', 5: 'radio', 6: 'info', 8: 'info' }
+const types: Partial<Record<number, Question['type']>> = { 0: 'short', 1: 'long', 2: 'radio', 3: 'dropdown', 4: 'check', 5: 'radio', 6: 'info', 8: 'info' }
 const maxBytes = 2_000_000
 const maxRedirects = 5
 
@@ -71,12 +71,12 @@ function parseForm(html: string): ImportedForm {
       if (entry?.[4]?.length) throw unsupported('Google Forms에서 설정한 응답 유효성 규칙을 지원하지 않습니다.')
       const options: string[] = []
       let allowOther = false
-      if (type === 'radio' || type === 'check') {
+      if (hasChoices(type)) {
         if (!Array.isArray(entry[1]) || entry[1].length < 2 || entry[1].length > 20) throw unsupported('보기는 2~20개여야 합니다.')
         for (const option of entry[1]) {
           const label = typeof option?.[0] === 'string' ? option[0].trim() : ''
           if (option?.[2] != null || option?.[5]) throw unsupported('섹션 이동이나 이미지가 있는 보기를 지원하지 않습니다.')
-          if (option?.[4] === 1 && !allowOther) {
+          if (option?.[4] === 1 && !allowOther && type !== 'dropdown') {
             allowOther = true
             continue
           }
@@ -103,7 +103,7 @@ function parseForm(html: string): ImportedForm {
       const options: string[] = [...new Set<string>(sourceOptions.flatMap((option: unknown[]) =>
         typeof option?.[0] === 'string' && option[0].trim() && option[0].trim().length <= 150 && !option[4] ? [option[0].trim()] : []
       ))].slice(0, 20)
-      const keepChoices = (sourceType === 'radio' || sourceType === 'check') && options.length >= 2
+      const keepChoices = hasChoices(sourceType) && options.length >= 2
       const type = keepChoices ? sourceType : [6, 8, 11, 12].includes(item?.[3]) ? 'info' : sourceType === 'short' ? 'short' : 'long'
       return {
         id: randomUUID(), title: title || `Google Forms 항목 ${index + 1}`, description,

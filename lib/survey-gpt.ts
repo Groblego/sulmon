@@ -1,13 +1,14 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
+import { hasChoices } from './domain'
 import { reserveGeneration, saveItem } from './survey-archive'
 import { maxGeneratedQuestions, maxPromptLength, answerQuestionTypes, type SuggestedQuestion } from './survey-workspace'
 
 const instructions = [
   '당신은 설문 문항 편집 도우미입니다. 사용자가 요청한 문항 수를 정확히 맞추세요.',
   '질문 초안에서 의도를 보존하고 중립적이고 자연스러운 문장으로 작성하세요. 별도 언어 요청이 없으면 한국어로 작성하세요.',
-  'short는 단답, long은 서술, radio는 단일 선택, check는 복수 선택입니다.',
-  '객관식과 복수 선택은 서로 다른 보기 2~8개를 제공합니다. 만족도는 순서가 있는 5점 척도를 권장합니다.',
+  'short는 단답, long은 서술, radio는 단일 선택, check는 복수 선택, dropdown은 목록에서 하나를 고르는 드롭다운입니다.',
+  '객관식, 복수 선택, 드롭다운은 서로 다른 보기 2~8개를 제공합니다. 만족도는 순서가 있는 5점 척도를 권장합니다.',
   '주관식 보기는 빈 배열로 설정하세요. 질문은 최대 200자, 보기는 최대 150자입니다.',
 ].join(' ')
 
@@ -38,7 +39,7 @@ function validateQuestions(value: unknown, count: number): SuggestedQuestion[] {
         typeof question.required !== 'boolean' || !Array.isArray(question.options)) throw new Error('문항 형식이 올바르지 않습니다.')
     const type = question.type as SuggestedQuestion['type']
     const options: string[] = []
-    if (type === 'radio' || type === 'check') {
+    if (hasChoices(type)) {
       if (question.options.length < 2 || question.options.length > 20) throw new Error('보기 개수를 확인해 주세요.')
       for (const option of question.options) {
         if (typeof option !== 'string' || !option.trim() || option.trim().length > 150) throw new Error('보기 형식이 올바르지 않습니다.')
