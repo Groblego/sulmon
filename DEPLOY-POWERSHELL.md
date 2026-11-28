@@ -49,7 +49,7 @@ ENABLE_GOOGLE_LOGIN=false
 1. [Google Auth Platform](https://console.cloud.google.com/auth/overview)에서 동의 화면을 설정합니다. 앱이 테스트 모드라면 본인 Google 계정을 테스트 사용자로 추가합니다.
 2. **Clients → Create client → Web application**에서 만들고 승인된 리디렉션 URI에 Supabase 제공업체 화면에 나오는 주소를 등록합니다. 보통 `https://PROJECT_REF.supabase.co/auth/v1/callback`입니다.
 3. Google Client ID와 Client Secret을 Supabase **Authentication → Sign In / Providers → Google**에 넣고 활성화합니다.
-4. Supabase **Authentication → URL Configuration**에서 Site URL을 `https://sulmon-ymji.vercel.app`으로 설정합니다. Redirect URLs에는 `http://localhost:3000/auth/callback` 및 `https://sulmon-ymji.vercel.app/auth/callback`을 추가합니다.
+4. Supabase **Authentication → URL Configuration**에서 Site URL을 `https://sulmoon.vercel.app`으로 설정합니다. Redirect URLs에는 `http://localhost:3000/auth/callback` 및 `https://sulmoon.vercel.app/auth/callback`을 추가합니다.
 5. 로컬과 Vercel에서 `ENABLE_GOOGLE_LOGIN=true`를 설정합니다. 서버 재시작 또는 재배포 후 **Google로 계속하기**를 누르고 처음 열었던 설문으로 돌아오는지 확인합니다.
 
 ## 4. 기존 Vercel 프로젝트에 환경 변수 등록과 재배포
@@ -62,7 +62,7 @@ npx.cmd vercel@latest link
 npx.cmd vercel@latest env ls
 ```
 
-Vercel 대시보드 **Settings → Environment Variables**에서 값을 등록해도 됩니다. PowerShell로 등록하려면 아래 명령을 한 줄씩 실행해 물어볼 때 값만 붙여 넣으세요. 이미 있는 이름을 수정해야 하면 대시보드에서 편집하세요. Vercel용 `APP_URL`은 `https://sulmon-ymji.vercel.app`입니다.
+Vercel 대시보드 **Settings → Environment Variables**에서 값을 등록해도 됩니다. PowerShell로 등록하려면 아래 명령을 한 줄씩 실행해 물어볼 때 값만 붙여 넣으세요. 이미 있는 이름을 수정해야 하면 대시보드에서 편집하세요. Vercel용 `APP_URL`은 `https://sulmoon.vercel.app`입니다.
 
 ```powershell
 npx.cmd vercel@latest env add APP_URL production
@@ -79,7 +79,7 @@ npx.cmd vercel@latest env add ENABLE_GOOGLE_LOGIN production
 
 ```powershell
 npx.cmd vercel@latest deploy --prod
-Invoke-RestMethod 'https://sulmon-ymji.vercel.app/api/health'
+Invoke-RestMethod 'https://sulmoon.vercel.app/api/health'
 ```
 
 | 상태 | 확인할 곳 |
