@@ -17,9 +17,9 @@ export function demoSurveys(): Stored[] {
     id, title, category, description, minutes, prize, winners,
     created: new Date(now - i * 3600000).toISOString(),
     deadline: new Date(now + days * 86400000).toISOString(),
-    mode: i === 1 ? 'external' : 'internal',
-    url: i === 1 ? '/demo-external' : '',
-    questions: i === 1 ? [] : [
+    mode: 'internal',
+    url: '',
+    questions: [
       { id: 'rating', title: '현재 경험에 얼마나 만족하시나요?', type: 'radio', required: true, options: ['매우 만족', '만족', '보통', '불만족'] },
       { id: 'comment', title: '추가로 전하고 싶은 의견이 있나요?', type: 'long', required: false, options: [] }
     ],

@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { resolve, join } from 'node:path'
 const baseURL = 'http://localhost:3100'
 export default defineConfig({
   testDir: './tests',
@@ -13,6 +13,7 @@ export default defineConfig({
     url: baseURL,
     timeout: 60000,
     env: {
+      NODE_OPTIONS: [process.env.NODE_OPTIONS, `--require="${resolve('tests/fixtures/google-forms.cjs')}"`].filter(Boolean).join(' '),
       DEMO_MODE: 'true',
       APP_URL: baseURL,
       DATABASE_URL: '',

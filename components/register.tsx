@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ClipboardList, ExternalLink, Eye, Gift, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Download, Eye, Gift, Plus, Sparkles, Trash2 } from 'lucide-react'
 import SurveyCard, { PrizeIcon } from './card'
 import QuestionForm from './question-form'
 import Attachments from './attachments'
@@ -10,6 +10,7 @@ import SurveyAssistant from './survey-assistant'
 import { maxQuestions, questionTypes as types } from '@/lib/survey-workspace'
 import { categories, prizes, won, type Answers, type Draft, type Prize, type Question, type Quote } from '@/lib/domain'
 import { send } from '@/lib/client'
+import type { ImportedForm } from '@/lib/google-forms'
 
 const steps = ['기본 정보', '설문 설정', '경품 선택', '확인 및 결제']
 const initial: Draft = { id: '', title: '', category: '대학생', description: '', minutes: 5, deadline: '', mode: 'internal', url: '', questions: [], prize: 'coffee', winners: 10 }
@@ -23,6 +24,8 @@ export default function Register({ storageKey }: { storageKey: string }) {
   const [price, setPrice] = useState<Quote>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [importUrl, setImportUrl] = useState<string>()
+  const [importing, setImporting] = useState(false)
   const [preview, setPreview] = useState(false)
   const [answers, setAnswers] = useState<Answers>({})
   const router = useRouter()
@@ -43,8 +46,10 @@ export default function Register({ storageKey }: { storageKey: string }) {
     persist({ ...draft, ...value })
   }
   function openDraft(next: Draft) {
+    if (importing || uploading) return
     if (hasDraftToReplace(next) && !window.confirm('현재 작성 중인 내용 대신 선택한 설문을 열까요?')) return
     persist(next)
+    setImportUrl(undefined)
     setStep(0)
     setError('')
     setPrice(undefined)
@@ -68,13 +73,10 @@ export default function Register({ storageKey }: { storageKey: string }) {
     setError('')
     try {
       if (step === 0 && (!draft.title.trim() || !draft.description.trim() || !(Date.parse(draft.deadline) > Date.now()))) throw new Error('제목, 설명과 미래 마감 일시를 입력해 주세요.')
-      if (step === 1 && draft.mode === 'external') {
-        const valid = URL.canParse(draft.url) && new URL(draft.url)
-        if (!valid || valid.protocol !== 'https:' || valid.username || valid.password) throw new Error('유효한 HTTPS 주소를 입력해 주세요.')
-      }
-      if (step === 1 && draft.mode === 'internal' && (!draft.questions.length || draft.questions.some(q =>
+      if (step === 1 && (!draft.questions.length || draft.questions.some(q =>
         !q.title.trim() || ((q.type === 'radio' || q.type === 'check') && (q.options.length < 2 || q.options.some(o => !o.trim()) || new Set(q.options).size !== q.options.length))
       ))) throw new Error('문항을 추가하고 질문과 서로 다른 보기 두 개 이상을 입력해 주세요.')
+      if (step === 1 && draft.mode === 'external') patch({ mode: 'internal', url: '' })
       if (step === 2) {
         setBusy(true)
         setPrice(await send<Quote>({ action: 'quote', prize: draft.prize, quantity: draft.winners }))
@@ -115,6 +117,22 @@ export default function Register({ storageKey }: { storageKey: string }) {
     } catch (error) { setError((error as Error).message) }
     finally { setUploading(false) }
   }
+  async function importForm() {
+    const url = (importUrl ?? draft.url).trim()
+    if (!url || importing || uploading) return
+    if (draft.questions.length && !window.confirm('현재 문항을 Google Forms 문항으로 바꿀까요?')) return
+    setImporting(true)
+    setError('')
+    try {
+      const form = await send<ImportedForm>({ action: 'import-google-form', url })
+      patch({ title: form.title, description: form.description || draft.description, questions: form.questions, mode: 'internal', url: '' })
+      setImportUrl('')
+      setStep(0)
+      setPreview(false)
+      setAnswers({})
+    } catch (e) { setError((e as Error).message) }
+    finally { setImporting(false) }
+  }
   async function pay(outcome: string) {
     setBusy(true)
     setError('')
@@ -133,9 +151,11 @@ export default function Register({ storageKey }: { storageKey: string }) {
       <button type="button" className="button outline" aria-expanded={assistantOpen} aria-controls="survey-assistant" onClick={() => setAssistantOpen(!assistantOpen)}><Sparkles size={16}/>GPT 설문 도우미</button>
     </div>
     <ol className="steps">{steps.map((label, i) => <li key={label} aria-current={i === step ? 'step' : undefined} className={i <= step ? 'current' : ''}><b>{i < step ? <Check size={15}/> : i + 1}</b><span>{label}</span></li>)}</ol>
-    <form className="panel field-stack" onSubmit={e => { e.preventDefault(); if (step < 3) void next() }}>
+    <form className="panel field-stack" onSubmit={e => { e.preventDefault(); if (step < 3 && !importing && !uploading) void next() }}>
       <h2>{steps[step]}</h2>
-      {step === 0 && <>
+      {step === 0 && <fieldset className="field-stack" disabled={importing}>
+        <label className="field">Google Forms 응답 링크<input inputMode="url" maxLength={2048} placeholder="https://forms.gle/…" value={importUrl ?? draft.url} onChange={e => setImportUrl(e.target.value)}/></label>
+        <div className="actions"><button type="button" className="button outline" disabled={uploading || !(importUrl ?? draft.url).trim() || !draft.id} onClick={importForm}><Download size={17}/>{importing ? '가져오는 중…' : 'Google Forms 가져오기'}</button></div>
         <label className="field">설문 제목<input required maxLength={120} value={draft.title} placeholder="설문의 제목을 입력하세요" onChange={e => patch({ title: e.target.value })}/></label>
         <label className="field">카테고리<select value={draft.category} onChange={e => patch({ category: e.target.value as Draft['category'] })}>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
         <label className="field">설문 설명<textarea required maxLength={1500} value={draft.description} placeholder="참여자에게 설문을 소개해 주세요" onChange={e => patch({ description: e.target.value })}/></label>
@@ -154,13 +174,8 @@ export default function Register({ storageKey }: { storageKey: string }) {
           <label className="field">예상 소요 시간 (분)<input required type="number" min={1} max={180} value={draft.minutes || ''} onChange={e => patch({ minutes: +e.target.value })}/></label>
           <label className="field">마감 일시 (한국 표준시)<input required type="datetime-local" value={draft.deadline.slice(0, 16)} onChange={e => patch({ deadline: e.target.value ? e.target.value + ':00+09:00' : '' })}/></label>
         </div>
-      </>}
+      </fieldset>}
       {step === 1 && <>
-        <div className="mode-grid">
-          <button type="button" className={draft.mode === 'internal' ? 'selected' : ''} onClick={() => patch({ mode: 'internal' })}><ClipboardList size={22}/>직접 만들기</button>
-          <button type="button" className={draft.mode === 'external' ? 'selected' : ''} onClick={() => patch({ mode: 'external' })}><ExternalLink size={22}/>외부 링크 등록</button>
-        </div>
-        {draft.mode === 'external' ? <label className="field">외부 설문 주소<input type="url" required maxLength={2048} placeholder="https://forms.gle/…" value={draft.url} onChange={e => patch({ url: e.target.value })}/></label> : <>
           {draft.questions.map((q, index) => <div className="question-editor field-stack" key={q.id}>
             <div className="editor-header"><strong>문항 {index + 1}</strong><div className="actions">
               <button type="button" className="icon-button" aria-label="위로 이동" disabled={!index} onClick={() => move(index, -1)}><ArrowUp size={16}/></button>
@@ -168,6 +183,7 @@ export default function Register({ storageKey }: { storageKey: string }) {
               <button type="button" className="icon-button" aria-label="문항 삭제" onClick={() => patch({ questions: draft.questions.filter(x => x.id !== q.id) })}><Trash2 size={16}/></button>
             </div></div>
             <label className="field">질문<input required value={q.title} maxLength={200} onChange={e => updateQuestion(index, { title: e.target.value })}/></label>
+            {q.description !== undefined && <label className="field">문항 설명<input value={q.description} maxLength={1000} onChange={e => updateQuestion(index, { description: e.target.value })}/></label>}
             <div className="field-row"><label className="field">문항 유형<select value={q.type} onChange={e => updateQuestion(index, {type: e.target.value as Question['type']})}>{Object.entries(types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label><label className="choice"><input type="checkbox" checked={q.required} onChange={e => updateQuestion(index, { required: e.target.checked })}/>필수 응답</label></div>
             {(q.type === 'radio' || q.type === 'check') && <div className="field-stack">
               {q.options.map((option, i) => <div key={i} className="option-row"><label className="field">보기 {i + 1}<input required maxLength={150} value={option} onChange={e => updateQuestion(index, { options: q.options.map((o, j) => j === i ? e.target.value : o) })}/></label><button type="button" className="icon-button" aria-label={'보기 ' + (i + 1) + ' 삭제'} disabled={q.options.length <= 2} onClick={() => updateQuestion(index, { options: q.options.filter((_, j) => j !== i) })}><Trash2 size={16}/></button></div>)}
@@ -178,7 +194,6 @@ export default function Register({ storageKey }: { storageKey: string }) {
             <button type="button" className="button outline" disabled={draft.questions.length >= maxQuestions} onClick={() => patch({ questions: [...draft.questions, { id: identifier(), title: '', type: 'short', required: true, options: ['', ''] }] })}><Plus size={17}/>문항 추가</button>
             <button type="button" className="button outline" disabled={!draft.questions.length} onClick={() => { setAnswers({}); setPreview(!preview) }}><Eye size={17}/>{preview ? '미리보기 닫기' : '응답 화면 미리보기'}</button>
           </div>
-        </>}
       </>}
       {step === 2 && <>
         <div className="prize-grid">{Object.entries(prizes).map(([key, p]) => <button type="button" className={draft.prize === key ? 'selected' : ''} key={key} onClick={() => patch({ prize: key as Prize })}><PrizeIcon prize={key as Prize}/><strong>{p.label}</strong><span>{p.name}</span><b>{won(p.unit)}</b></button>)}</div>
@@ -194,13 +209,13 @@ export default function Register({ storageKey }: { storageKey: string }) {
       {error && <p className="notice error" role="alert">{error}</p>}
       <div className="wizard-actions">
         {step > 0 && <button type="button" className="button outline" disabled={busy} onClick={() => {setStep(step - 1);setError('');setPreview(false)}}><ArrowLeft size={16}/>이전</button>}
-        {step < 3 && <button className="button primary" disabled={busy || uploading || !draft.id} onClick={() => setPreview(false)}>다음 단계<ArrowRight size={16}/></button>}
+        {step < 3 && <button className="button primary" disabled={busy || uploading || importing || !draft.id} onClick={() => setPreview(false)}>다음 단계<ArrowRight size={16}/></button>}
       </div>
     </form>
     {step === 1 && preview && draft.mode === 'internal' && <section className="panel builder-preview"><h2>응답 화면 미리보기</h2><p>{draft.description}</p><Attachments items={draft.attachments}/><QuestionForm questions={draft.questions} answers={answers} onChange={setAnswers}/></section>}
     </div>
     <SurveyAssistant draft={draft} open={assistantOpen} remaining={maxQuestions - draft.questions.length}
-      canApply={!!draft.id && !busy && !uploading}
+      canApply={!!draft.id && !busy && !uploading && !importing}
       onApply={questions => {
         patch({ mode: 'internal', questions: [...draft.questions, ...questions.map(q => ({
           ...q, id: identifier(), options: q.options.length ? q.options : ['', ''],

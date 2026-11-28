@@ -7,11 +7,11 @@ export default function QuestionForm({ questions, answers, onChange }: { questio
     const change = (value: string | string[]) => onChange({ ...answers, [q.id]: value })
     const heading = <>{i + 1}. {q.title || '제목 없는 문항'} {q.required && <span className="required" aria-label="필수">*</span>}</>
     if (q.type === 'short' || q.type === 'long') {
-      return <label key={q.id} className="field question"><span>{heading}</span>{q.type === 'short'
+      return <label key={q.id} className="field question"><span>{heading}</span>{q.description && <small>{q.description}</small>}{q.type === 'short'
         ? <input required={q.required} value={typeof selected === 'string' ? selected : ''} maxLength={500} onChange={e => change(e.target.value)} placeholder="응답을 입력하세요"/>
         : <textarea required={q.required} value={typeof selected === 'string' ? selected : ''} maxLength={5000} onChange={e => change(e.target.value)} placeholder="응답을 입력하세요"/>}</label>
     }
-    return <fieldset className="question" key={q.id}><legend>{heading}</legend>
+    return <fieldset className="question" key={q.id}><legend>{heading}</legend>{q.description && <p>{q.description}</p>}
       {q.options.map((option, index) => <label className="choice" key={index}>
         <input type={q.type === 'radio' ? 'radio' : 'checkbox'} name={q.id} value={option}
           required={q.type === 'radio' && q.required} checked={q.type === 'radio' ? selected === option : Array.isArray(selected) && selected.includes(option)}

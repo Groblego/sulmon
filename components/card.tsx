@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, CalendarDays, Clock3, Coffee, Gift, ShoppingBag, Ticket } from 'lucide-react'
+import { ArrowRight, CalendarDays, Clock3, Coffee, Gift, ShoppingBag, Ticket } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { dateLabel, isClosed, prizes, type Prize, type Survey } from '@/lib/domain'
@@ -12,7 +12,7 @@ export function PrizePhoto({ prize }: { prize: Prize }) {
   return <Image className="prize-photo" src={'/prizes/' + prize + '.webp'} alt="" unoptimized width={94} height={76}/>
 }
 export default function SurveyCard({ survey, variant = 'list', action }: { survey: Survey; variant?: 'list' | 'detail' | 'preview'; action?: React.ReactNode }) {
-  const closed = isClosed(survey)
+  const closed = isClosed(survey) || survey.mode === 'external'
   const path = '/surveys/' + survey.id
   const category = ['대학생','IT·테크','소비·생활','문화·취미','기타'].indexOf(survey.category)
   const Title = variant === 'detail' ? 'h1' : 'h3'
@@ -28,7 +28,7 @@ export default function SurveyCard({ survey, variant = 'list', action }: { surve
     <div className="prize-area">
       <div className="prize-info"><PrizePhoto prize={survey.prize}/><div><div className="prize-label"><Gift size={13}/>참여 경품</div><strong>{prizes[survey.prize].name}</strong><small>추첨 <b>{survey.winners}명</b></small></div></div>
       {action || (variant === 'preview' || closed ? <button type="button" className="button primary participate" disabled>{closed ? '모집 마감' : '참여하기'}</button> :
-        <Link className="button primary participate" href={path}>참여하기 {survey.mode === 'external' ? <ArrowUpRight size={16}/> : <ArrowRight size={16}/>}</Link>)}
+        <Link className="button primary participate" href={path}>참여하기 <ArrowRight size={16}/></Link>)}
     </div>
   </article>
 }

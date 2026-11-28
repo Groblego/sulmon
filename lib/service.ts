@@ -8,38 +8,29 @@ import { deliveryProvider, paymentProvider, quote } from './providers'
 const assert = (valid: unknown, message: string) => { if (!valid) throw new Error(message) }
 const text = (value: unknown, max: number) => typeof value === 'string' && value.trim().length > 0 && value.trim().length <= max
 const validId = (value: unknown) => typeof value === 'string' && /^[\w-]{1,80}$/.test(value)
-export function httpsUrl(url: string) {
-  try {
-    const parsed = new URL(url)
-    return parsed.protocol === 'https:' && !parsed.username && !parsed.password
-  } catch { return false }
-}
 function validate(d: Draft) {
   assert(d && validId(d.id), '설문 식별자가 올바르지 않습니다.')
   assert(text(d.title, 120) && text(d.description, 1500) && categories.includes(d.category), '제목, 설명, 카테고리를 확인해 주세요.')
   assert(Number.isInteger(d.minutes) && d.minutes > 0 && d.minutes <= 180, '예상 소요 시간은 1~180분으로 입력해 주세요.')
   assert(typeof d.deadline === 'string' && Date.parse(d.deadline) > Date.now(), '미래 마감 일시를 선택해 주세요.')
-  assert(d.mode === 'external' || d.mode === 'internal', '등록 방식을 선택해 주세요.')
-  if (d.mode === 'external') {
-    assert(typeof d.url === 'string' && d.url.length <= 2048 && httpsUrl(d.url), '유효한 HTTPS 주소를 입력해 주세요.')
-    return
-  }
+  assert(d.mode === 'internal', 'Google Forms 문항을 가져오거나 설문을 직접 작성해 주세요.')
   assert(Array.isArray(d.questions) && d.questions.length > 0 && d.questions.length <= 50, '문항을 1~50개 추가해 주세요.')
   assert(new Set(d.questions.map(q => q?.id)).size === d.questions.length, '문항 식별자가 중복되었습니다.')
   for (const q of d.questions) {
     assert(q && validId(q.id) && text(q.title, 200) && ['short', 'long', 'radio', 'check'].includes(q.type) && typeof q.required === 'boolean', '문항 유형과 질문을 확인해 주세요.')
+    assert(q.description === undefined || (typeof q.description === 'string' && q.description.length <= 1000), '문항 설명을 확인해 주세요.')
     if (q.type === 'radio' || q.type === 'check') {
       assert(Array.isArray(q.options) && q.options.length >= 2 && q.options.length <= 20 && q.options.every(o => text(o, 150)) && new Set(q.options).size === q.options.length, '서로 다른 보기를 2~20개 입력해 주세요.')
     }
   }
 }
 function cleanQuestion(q: Question): Question {
-  return { id: q.id, type: q.type, title: q.title.trim(), required: q.required, options: ['radio', 'check'].includes(q.type) ? q.options : [] }
+  return { id: q.id, type: q.type, title: q.title.trim(), ...(q.description?.trim() && { description: q.description.trim() }), required: q.required, options: ['radio', 'check'].includes(q.type) ? q.options : [] }
 }
 function validateAnswers(questions: Question[], values: unknown): Answers {
   assert(values && typeof values === 'object' && !Array.isArray(values), '응답을 확인해 주세요.')
   const record = values as Answers
-  return Object.fromEntries(questions.map(q => {
+  const answers = Object.fromEntries(questions.map(q => {
     const value = Object.hasOwn(record, q.id) ? record[q.id] : q.type === 'check' ? [] : ''
     const error = '응답을 확인해 주세요. ' + q.title
     if (q.type === 'check') {
@@ -52,6 +43,8 @@ function validateAnswers(questions: Question[], values: unknown): Answers {
     assert(q.type === 'radio' ? (!answer || q.options.includes(answer)) : answer.length <= (q.type === 'short' ? 500 : 5000), error)
     return [q.id, answer]
   }))
+  assert(Object.values(answers).some(answer => answer.length > 0), '응모하려면 문항에 하나 이상 응답해 주세요.')
+  return answers
 }
 type User = { id: string; email: string }
 export async function publish(user: User, draft: Draft, outcome: string) {
@@ -74,10 +67,10 @@ export async function publish(user: User, draft: Draft, outcome: string) {
       if (!rows.length) throw new Error('첨부 자료를 찾을 수 없습니다. 삭제 후 다시 올려 주세요.')
       attachments.push(rows[0] as Attachment)
     }
-    const { id, title, category, description, minutes, deadline, mode, url, questions, prize, winners } = draft
+    const { id, title, category, description, minutes, deadline, questions, prize, winners } = draft
     state.surveys.push({
       id, title: title.trim(), category, attachments, description: description.trim(), minutes, deadline: new Date(deadline).toISOString(),
-      mode, url: mode === 'external' ? url : '', questions: mode === 'internal' ? questions.map(cleanQuestion) : [], prize, winners,
+      mode: 'internal', url: '', questions: questions.map(cleanQuestion), prize, winners,
       owner: user.id, created: new Date().toISOString(), entries: [], order: { ...order, status: '테스트 결제 완료' }
     })
     await query("DELETE FROM sulmon_private.survey_archive WHERE owner = $1 AND kind = 'draft' AND id = $2", [user.id, id])
@@ -89,8 +82,10 @@ export async function enter(user: User, id: string, answers: unknown) {
     const s = state.surveys.find(s => s.id === id)
     if (!s || isClosed(s)) throw new Error('모집이 마감되었거나 설문이 없습니다.')
     assert(!s.entries.some(e => e.user === user.id), '이미 응모한 설문입니다.')
-    const status = s.mode === 'external' ? '본인 신고 완료' : '승인'
-    s.entries.push({ id: randomUUID(), user: user.id, email: user.email, status, created: new Date().toISOString(), answers: s.mode === 'internal' ? validateAnswers(s.questions, answers) : {} })
+    assert(s.mode === 'internal', '이 외부 설문은 새 응모를 받지 않습니다.')
+    const validated = validateAnswers(s.questions, answers)
+    const status = '승인'
+    s.entries.push({ id: randomUUID(), user: user.id, email: user.email, status, created: new Date().toISOString(), answers: validated })
     return { status }
   })
 }

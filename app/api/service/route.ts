@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { currentUser, googleLogin, login, logout } from '@/lib/auth'
 import { sendEmailCode, verifyEmailCode } from '@/lib/email-auth'
 import { deleteItem, loadWorkspace, saveDraft } from '@/lib/survey-archive'
+import { importGoogleForm } from '@/lib/google-forms'
 import { generateQuestions } from '@/lib/survey-gpt'
 import { quote } from '@/lib/providers'
 import { enter, manage, publish } from '@/lib/service'
@@ -29,6 +30,7 @@ export async function POST(request: NextRequest) {
     const user = await currentUser()
     if (!user) return NextResponse.json({ error: '로그인이 필요합니다.' }, { status: 401 })
     switch (body.action) {
+      case 'import-google-form': return NextResponse.json(await importGoogleForm(body.url))
       case 'survey-workspace': return NextResponse.json(await loadWorkspace(user.id))
       case 'save-survey-draft': return NextResponse.json(await saveDraft(user.id, body.draft))
       case 'delete-survey-item': return NextResponse.json(await deleteItem(user.id, body.kind, body.id))
