@@ -39,7 +39,7 @@ test('Google PKCE 로그인, 설문 복귀, 취소 및 인앱 안내', async ({ 
   const origin = 'http://127.0.0.1:' + port
   const db = await mkdtemp(join(tmpdir(), 'sulmoon-google-test-'))
   const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', String(port)], {
-    env: { ...process.env, VERCEL: '', DATABASE_URL: '', RESEND_API_KEY: '', PGLITE_PATH: db, SEED_DEMO: 'true', DEMO_MODE: 'true',
+    env: { ...process.env, VERCEL: '', DATABASE_URL: '', RESEND_API_KEY: 'test-key', EMAIL_FROM: 'auth@example.test', EMAIL_AUTH_SECRET: 'test-secret-for-combined-email-google-mode', PGLITE_PATH: db, SEED_DEMO: 'true', DEMO_MODE: 'true',
       APP_URL: origin, NEXT_PUBLIC_SUPABASE_URL: supabase, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key', ENABLE_GOOGLE_LOGIN: 'true' },
     stdio: 'ignore'
   })
@@ -48,12 +48,13 @@ test('Google PKCE 로그인, 설문 복귀, 취소 및 인앱 안내', async ({ 
     const target = '/surveys/campus-life?participate=1'
     const login = origin + '/login?next=' + encodeURIComponent(target)
     await page.goto(login)
+    await expect(page.getByRole('button', { name: '인증번호 받기' })).toBeVisible()
     await expect(page.getByLabel('비밀번호')).toHaveCount(0)
     const emailLogin = await page.request.post(origin + '/api/service', {
       data: { action: 'login', email: 'tester@example.test', password: 'test-password' }
     })
     expect(emailLogin.status()).toBe(400)
-    expect(await emailLogin.json()).toEqual({ error: 'Google로 계속하기를 이용해 주세요.' })
+    expect(await emailLogin.json()).toEqual({ error: '이메일 인증번호로 로그인해 주세요.' })
     await page.getByRole('button', { name: 'Google로 계속하기' }).click()
     await page.waitForURL(url => url.origin === supabase && url.pathname === '/auth/v1/authorize')
     const parameters = new URL(page.url()).searchParams

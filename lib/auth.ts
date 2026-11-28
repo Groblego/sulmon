@@ -8,7 +8,7 @@ import { currentEmailUser, emailLoginEnabled, revokeEmailSession } from './email
 
 const globals = globalThis as typeof globalThis & { sulmonDemoKey?: string }
 const demoKey = process.env.DEMO_SESSION_SECRET || (globals.sulmonDemoKey ??= randomBytes(32).toString('hex'))
-export const supabaseConfigured = !readOnlyPreview() && !emailLoginEnabled && Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)
+export const supabaseConfigured = !readOnlyPreview() && Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)
 function googleOrigin() {
   if (!supabaseConfigured || process.env.ENABLE_GOOGLE_LOGIN !== 'true' || !process.env.APP_URL) return null
   try {
@@ -31,17 +31,18 @@ async function supabase() {
 }
 const sign = (value: string) => createHmac('sha256', demoKey).update(value).digest('hex')
 export async function currentUser() {
-  if (emailLoginEnabled) return currentEmailUser()
   if (supabaseConfigured) {
     // Server Components cannot write refreshed cookies. Auth RPCs and the proxy can.
     const jar = await cookies()
-    if (!jar.getAll().some(c => /^sb-.*-auth-token(?:\.\d+)?$/.test(c.name))) return null
-    const client = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
-      cookies: { getAll: () => jar.getAll(), setAll: () => {} }
-    })
-    const { data: { user } } = await client.auth.getUser()
-    return user ? { id: user.id, email: user.email || '' } : null
+    if (jar.getAll().some(c => /^sb-.*-auth-token(?:\.\d+)?$/.test(c.name))) {
+      const client = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+        cookies: { getAll: () => jar.getAll(), setAll: () => {} }
+      })
+      const { data: { user } } = await client.auth.getUser()
+      if (user) return { id: user.id, email: user.email || '' }
+    }
   }
+  if (emailLoginEnabled) return currentEmailUser()
   if (!demoEnabled) return null
   const value = (await cookies()).get('sulmon-demo')?.value || ''
   const [account, exp, signature] = value.split('.')
@@ -58,9 +59,12 @@ export async function login(body: Record<string, unknown>) {
   return {}
 }
 export async function logout() {
-  if (emailLoginEnabled) return revokeEmailSession()
-  if (supabaseConfigured) await (await supabase()).auth.signOut()
-  ;(await cookies()).delete('sulmon-demo')
+  if (emailLoginEnabled) await revokeEmailSession()
+  const jar = await cookies()
+  if (supabaseConfigured && jar.getAll().some(c => /^sb-.*-auth-token(?:\.\d+)?$/.test(c.name))) {
+    await (await supabase()).auth.signOut()
+  }
+  jar.delete('sulmon-demo')
 }
 
 export async function googleLogin(next: unknown) {
