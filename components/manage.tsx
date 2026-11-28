@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ChevronDown, Download } from 'lucide-react'
+import { BarChart3, ChevronDown, Download } from 'lucide-react'
 import type { Stored } from '@/lib/db'
 import { dateLabel, isClosed, won } from '@/lib/domain'
 import { send } from '@/lib/client'
@@ -26,7 +26,10 @@ export default function Manage({ surveys }: { surveys: Stored[] }) {
       <div className="field-stack">
         <p>{s.order.status} · {won(s.order.total)}</p>
         <div className="actions"><Link className="button outline" href={'/surveys/' + s.id}>공개 설문 보기</Link>
-          {s.mode === 'internal' && <a className="button outline" href={'/mine/' + s.id + '/csv'}><Download size={16}/>응답 CSV</a>}
+          {s.mode === 'internal' && <>
+            <Link className="button outline" href={'/mine/' + s.id + '/results'}><BarChart3 size={16}/>결과 보기</Link>
+            <a className="button outline" href={'/mine/' + s.id + '/csv'}><Download size={16}/>응답 CSV</a>
+          </>}
           {!s.draw && <button className="button primary" disabled={!isClosed(s) || busy === s.id} onClick={() => act('draw', s.id)}>당첨자 추첨</button>}
         </div>
         {s.draw && <p className="notice">당첨 {s.draw.winners.length}명 / 설정 {s.winners}명 · {s.draw.delivery}</p>}

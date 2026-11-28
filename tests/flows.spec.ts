@@ -201,3 +201,51 @@ test('GPT 제안 적용, 임시 설문 복원 및 계정별 보관함', async ({
     await guest.close()
   }
 })
+
+test('게시자 전용 설문 결과에서 복수 선택 비율과 미응답을 집계한다', async ({ page, browser }) => {
+  const id = randomUUID()
+  const resultsPath = '/mine/' + id + '/results'
+  const guest = await browser.newPage({ baseURL: 'http://localhost:3100' })
+  try {
+    await signIn(page, '등록자', '/mine')
+    const published = await post(page, { action: 'publish', outcome: 'success', draft: {
+      id, title: '응답 결과 테스트', description: '문항별 결과를 확인합니다.', category: '기타',
+      minutes: 1, deadline: new Date(Date.now() + 3600000).toISOString(), mode: 'internal',
+      url: '', prize: 'coffee', winners: 1, questions: [
+        { id: 'choice', title: '좋아하는 메뉴는?', type: 'radio', required: false, options: ['커피', '차'] },
+        { id: 'multiple', title: '방문하는 이유는?', type: 'check', required: false, options: ['공부', '휴식'] },
+        { id: 'text', title: '개선 의견이 있나요?', type: 'long', required: false, options: [] },
+      ],
+    } })
+    expect(published.ok()).toBeTruthy()
+    await page.goto('/mine')
+    const owned = page.locator('details').filter({ hasText: '응답 결과 테스트' })
+    await owned.locator('summary').click()
+    await owned.getByRole('link', { name: '결과 보기' }).click()
+    await expect(page).toHaveURL(resultsPath)
+    await expect(page.getByText('아직 제출된 응답이 없습니다.')).toBeVisible()
+
+    await guest.goto(resultsPath)
+    await expect(guest).toHaveURL('/login?next=' + encodeURIComponent(resultsPath))
+    await signIn(guest, '참여자', resultsPath)
+    await expect(guest.getByRole('heading', { name: '설문 결과' })).toHaveCount(0)
+    expect((await guest.request.get(resultsPath)).status()).toBe(404)
+
+    expect((await post(page, { action: 'enter', id, answers: { choice: '커피', multiple: ['공부', '휴식'], text: '좌석을 늘려 주세요.' } })).ok()).toBeTruthy()
+    expect((await post(guest, { action: 'enter', id, answers: { multiple: ['휴식'] } })).ok()).toBeTruthy()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.reload()
+    const choice = page.getByRole('region', { name: /좋아하는 메뉴는/ })
+    await expect(choice.getByText('응답 1명 · 미응답 1명')).toBeVisible()
+    await expect(choice.getByRole('listitem').filter({ hasText: '커피' })).toContainText('1명 · 100%')
+    const multiple = page.getByRole('region', { name: /방문하는 이유는/ })
+    await expect(multiple.getByRole('listitem').filter({ hasText: '공부' })).toContainText('1명 · 50%')
+    await expect(multiple.getByRole('listitem').filter({ hasText: '휴식' })).toContainText('2명 · 100%')
+    await page.getByText('주관식 응답 1개 보기').click()
+    await expect(page.getByText('좌석을 늘려 주세요.')).toBeVisible()
+    await expect(page.getByText('owner@example.test')).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  } finally {
+    await guest.close()
+  }
+})
