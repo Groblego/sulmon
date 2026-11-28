@@ -133,4 +133,4 @@ npx.cmd vercel@latest deploy --prod
 
 ### Groq 모델 사용
 
-Vercel Production에 SURVEY_AI_PROVIDER=groq, GROQ_API_KEY(Secret), GROQ_SURVEY_MODEL(선택, 기본 llama-3.3-70b-versatile)을 등록하고 재배포합니다. 모델은 Groq JSON Object Mode를 지원해야 합니다. 기존 GPT 설문 도우미 화면에서 문항을 만들면 Groq로 요청하며, 서버에서 문항 수와 형식을 검증합니다. 제공업체를 지정하지 않으면 기존 OpenAI 설정을 사용합니다.
+Vercel Production에 SURVEY_AI_PROVIDER=groq, GROQ_API_KEY(Secret), GROQ_SURVEY_MODEL(선택, 기본 openai/gpt-oss-20b)을 등록하고 재배포합니다. 모델은 Groq JSON Object Mode를 지원해야 합니다. 기존 GPT 설문 도우미 화면에서 문항을 만들면 Groq로 요청하며, 서버에서 문항 수와 형식을 검증합니다. 제공업체를 지정하지 않으면 기존 OpenAI 설정을 사용합니다.

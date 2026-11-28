@@ -93,7 +93,7 @@ export async function generateQuestions(owner: string, input: unknown, count: un
   const key = (useGroq ? process.env.GROQ_API_KEY : process.env.OPENAI_API_KEY)?.trim()
   if (!key) throw new Error(useGroq ? 'GROQ_API_KEY 설정이 필요합니다.' : 'GPT 연결 설정이 필요합니다.')
   const endpoint = useGroq ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://api.openai.com/v1/chat/completions'
-  const model = useGroq ? process.env.GROQ_SURVEY_MODEL?.trim() || 'llama-3.3-70b-versatile' :
+  const model = useGroq ? process.env.GROQ_SURVEY_MODEL?.trim() || 'openai/gpt-oss-20b' :
     process.env.OPENAI_SURVEY_MODEL?.trim() || 'gpt-4.1-mini'
   const system = useGroq
     ? instructions + ' JSON 객체만 반환하세요. 최상위 키는 questions, 각 문항에는 title, type, required, options가 있어야 합니다.'
