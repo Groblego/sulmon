@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = survey.description + ' · ' + prizes[survey.prize].name + ' 추첨 ' + survey.winners + '명'
   return {
     title: survey.title, description, alternates: { canonical: url },
-    openGraph: { title: survey.title, description, url, siteName: '설문모아', locale: 'ko_KR', type: 'website',
+    openGraph: { title: survey.title, description, url, siteName: 'sulMoon', locale: 'ko_KR', type: 'website',
       images: [{ url: url + '/og', width: 1200, height: 630, alt: survey.title + ' 경품 안내' }] },
     twitter: { card: 'summary_large_image', title: survey.title, description, images: [url + '/og'] }
   }

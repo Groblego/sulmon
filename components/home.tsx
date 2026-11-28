@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { Search, ChevronDown, Gift, ArrowDownUp, X } from 'lucide-react'
+import { Search, ChevronDown, ArrowDownUp, X } from 'lucide-react'
 import { categories, type Survey } from '@/lib/domain'
 import SurveyCard from './card'
 
@@ -16,7 +16,7 @@ export default function Home({ surveys }: { surveys: Survey[] }) {
   return <main className="home">
     <section className="hero">
       <div className="wrap hero-content">
-        <span className="eyebrow"><Gift size={14}/>설문 참여 · 경품 추첨</span>
+        <div className="lunar-art" aria-hidden="true"/>
         <h1>설문에 참여하고, <em>혜택을 받으세요.</em></h1>
         <p>관심 있는 주제에 의견을 남기고, 경품 추첨에 응모해 보세요.</p>
         <label className="search"><Search size={21}/><input type="search" placeholder="어떤 설문을 찾고 계신가요?" aria-label="설문 검색" value={query} onChange={e => setQuery(e.target.value)}/>{query && <button className="quiet" aria-label="검색어 지우기" onClick={() => setQuery('')}><X size={16}/></button>}</label>

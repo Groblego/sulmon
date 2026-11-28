@@ -14,14 +14,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!s) return new Response('Not found', { status: 404 })
   const font = await readFile(join(process.cwd(), 'public/fonts/sulmon-kr.ttf'))
   return new ImageResponse(
-    <div style={{ display: 'flex', padding: 50, gap: 30, width: '100%', height: '100%', background: '#f4efff', fontFamily: 'Korean', color: '#241a38' }}>
+    <div style={{ display: 'flex', padding: 50, gap: 30, width: '100%', height: '100%', background: '#f6f5f9', fontFamily: 'Korean', color: '#211f36' }}>
       <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', width: 690, padding: 42, borderRadius: 38, background: 'white' }}>
-        <span style={{ color: '#7344df', fontSize: 34, marginBottom: 29 }}>설문모아 · {s.category}</span>
+        <span style={{ color: '#6f501e', fontSize: 34, marginBottom: 29 }}>sulMoon · {s.category}</span>
         <span style={{ fontSize: 54, lineHeight: 1.24, overflowWrap: 'break-word' }}>{shorten(s.title, 62)}</span>
-        <span style={{ fontSize: 30, color: '#625671', marginTop: 29 }}>약 {s.minutes}분 소요</span>
+        <span style={{ fontSize: 30, color: '#5f5d70', marginTop: 29 }}>약 {s.minutes}분 소요</span>
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', width: 380, padding: 32, borderRadius: 38, color: '#fff', background: '#6c3de4' }}>
-        <span style={{ fontSize: 30, color: '#ebdcff', marginBottom: 21 }}>참여 경품</span>
+      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', width: 380, padding: 32, borderRadius: 38, color: '#fff', background: '#16132c' }}>
+        <span style={{ fontSize: 30, color: '#ffe2a0', marginBottom: 21 }}>참여 경품</span>
         <span style={{ fontSize: 45, lineHeight: 1.25 }}>{prizes[s.prize].name}</span>
         <span style={{ fontSize: 34, marginTop: 25 }}>추첨 {s.winners}명</span>
       </div>

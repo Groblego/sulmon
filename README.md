@@ -1,4 +1,4 @@
-# 설문모아
+# sulMoon
 
 설문을 게시하고 응답자를 경품 추첨에 응모시키는 한국어 웹 서비스입니다. Next.js, TypeScript, Tailwind CSS를 사용합니다.
 
