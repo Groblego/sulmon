@@ -8,6 +8,7 @@ import SurveyAssistant from './survey-assistant'
 import { maxQuestions, questionTypes as types } from '@/lib/survey-workspace'
 import { categories, prizes, won, type Answers, type Draft, type Prize, type Question, type Quote } from '@/lib/domain'
 import { send } from '@/lib/client'
+import { parsePastedQuestions, type ImportedForm } from '@/lib/form-import'
 
 const steps = ['기본 정보', '설문 설정', '경품 선택', '확인 및 결제']
 const initial: Draft = { id: '', title: '', category: '대학생', description: '', minutes: 5, deadline: '', mode: 'internal', url: '', questions: [], prize: 'coffee', winners: 10 }
@@ -15,6 +16,11 @@ const identifier = () => globalThis.crypto.randomUUID?.() || Array.from(globalTh
 
 export default function Register({ storageKey, onClose }: { storageKey: string; onClose: () => void }) {
   const [draft, setDraft] = useState(initial)
+  const [importUrl, setImportUrl] = useState('')
+  const [pastedQuestions, setPastedQuestions] = useState('')
+  const [imported, setImported] = useState<ImportedForm>()
+  const [importBusy, setImportBusy] = useState(false)
+  const [importError, setImportError] = useState('')
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [step, setStep] = useState(0)
   const [price, setPrice] = useState<Quote>()
@@ -38,6 +44,34 @@ export default function Register({ storageKey, onClose }: { storageKey: string; 
   }
   function patch(value: Partial<Draft>) {
     persist({ ...draft, ...value })
+  }
+  async function loadImportedForm(fromLink: boolean) {
+    setImportError('')
+    setImported(undefined)
+    setImportBusy(true)
+    try {
+      const result = fromLink
+        ? await send<ImportedForm>({ action: 'import-google-form', url: importUrl })
+        : { title: '', description: '', skipped: 0, questions: parsePastedQuestions(pastedQuestions) }
+      setImported(result)
+    } catch (error) {
+      setImportError((error as Error).message)
+    } finally {
+      setImportBusy(false)
+    }
+  }
+  function applyImportedForm(form: ImportedForm) {
+    if (draft.questions.length && !window.confirm('현재 문항을 가져온 문항으로 교체할까요?')) return
+    patch({
+      title: draft.title || form.title,
+      description: draft.description || form.description,
+      mode: 'internal',
+      url: '',
+      questions: form.questions.map(question => ({ ...question, id: identifier() }))
+    })
+    setPreview(false)
+    setAnswers({})
+    setImported(undefined)
   }
   function openDraft(next: Draft) {
     if (hasDraftToReplace(next) && !window.confirm('현재 작성 중인 내용 대신 선택한 설문을 열까요?')) return
@@ -102,6 +136,29 @@ export default function Register({ storageKey, onClose }: { storageKey: string; 
     <form className="panel field-stack" onSubmit={e => { e.preventDefault(); if (step < 3) void next() }}>
       <h2 className="sr-only">{steps[step]}</h2>
       {step === 0 && <>
+        <details className="form-import">
+          <summary>외부 설문 가져오기</summary>
+          <div className="field-stack">
+            <p className="hint">복제 권한이 있는 설문을 가져오세요. 새 응답과 추첨 응모는 sulMoon에 저장됩니다.</p>
+            <label className="field">공개 Google Forms 주소<input type="text" inputMode="url" value={importUrl} onChange={e => setImportUrl(e.target.value)} maxLength={2048} placeholder="https://forms.gle/…"/></label>
+            <div><button type="button" className="button outline" disabled={importBusy || !importUrl.trim()} onClick={() => loadImportedForm(true)}>Google Forms 읽기</button></div>
+            <label className="field">문항 붙여넣기 (네이버폼 등)<textarea maxLength={200000} value={pastedQuestions} onChange={e => setPastedQuestions(e.target.value)} rows={4} placeholder={'[객관식 필수] 어떤 경품이 좋나요?\n- 커피 쿠폰\n- 상품권\n\n[장문형] 이유를 알려주세요.'}/></label>
+            <p className="hint">문항 사이는 빈 줄로 나누고, 선택지는 질문 아래에 한 줄씩 넣으세요. [단답형], [장문형], [객관식], [체크박스]로 유형을 지정할 수 있습니다.</p>
+            <div><button type="button" className="button outline" disabled={importBusy || !pastedQuestions.trim()} onClick={() => loadImportedForm(false)}>붙여넣은 문항 읽기</button></div>
+            {importBusy && <p role="status">문항을 읽고 있습니다.</p>}
+            {importError && <p className="notice error" role="alert">{importError}</p>}
+            {imported && <section aria-label="가져온 문항 검토" className="field-stack">
+              <strong>{imported.title && imported.title + ' · '}가져온 문항 {imported.questions.length}개</strong>
+              {imported.skipped > 0 && <p className="notice">지원하지 않거나 한도를 초과한 항목 {imported.skipped}개는 빠졌습니다.</p>}
+              <p className="hint">보기와 필수 설정을 확인하세요. 원본의 섹션 분기, 검증 규칙과 기타 입력은 복제되지 않습니다.</p>
+              <ol className="import-questions">{imported.questions.map((question, index) => <li key={index}>
+                <strong>{question.title}</strong> <small>{types[question.type]}{question.required ? ' · 필수' : ''}</small>
+                {question.options.length > 0 && <ul>{question.options.map(option => <li key={option}>{option}</li>)}</ul>}
+              </li>)}</ol>
+              <div><button type="button" className="button primary" onClick={() => applyImportedForm(imported)}>초안에 적용</button></div>
+            </section>}
+          </div>
+        </details>
         <label className="field">설문 제목<input required maxLength={120} value={draft.title} placeholder="설문의 제목을 입력하세요" onChange={e => patch({ title: e.target.value })}/></label>
         <label className="field">카테고리<select value={draft.category} onChange={e => patch({ category: e.target.value as Draft['category'] })}>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
         <label className="field">설문 설명<textarea required maxLength={1500} value={draft.description} placeholder="참여자에게 설문을 소개해 주세요" onChange={e => patch({ description: e.target.value })}/></label>

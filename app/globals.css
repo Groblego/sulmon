@@ -164,3 +164,10 @@ body:has(.register-dialog[open]){overflow:hidden}
 .text-responses li{padding:6px 8px;background:var(--surface);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}
 .response-pages{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:12px}
 .response-pages .button{min-height:35px;padding:4px 9px}
+
+.form-import{border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface);min-width:0}
+.form-import summary{cursor:pointer;font-weight:800}
+.form-import[open] summary{margin-bottom:10px}
+.import-questions{list-style:decimal;padding-inline-start:20px;max-height:220px;overflow:auto;overflow-wrap:anywhere}
+.import-questions li+li{margin-top:5px}
+.import-questions ul{margin-inline-start:14px;list-style:disc}
