@@ -1,6 +1,7 @@
 import Home from '@/components/home'
 import { publicSurvey, readState } from '@/lib/db'
+import { previewMessage, readOnlyPreview } from '@/lib/runtime'
 export const dynamic = 'force-dynamic'
 export default async function Page() {
-  return <Home surveys={(await readState()).surveys.map(publicSurvey)}/>
+  return <Home notice={readOnlyPreview() ? previewMessage : undefined} surveys={(await readState()).surveys.map(publicSurvey)}/>
 }

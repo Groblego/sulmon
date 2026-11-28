@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { currentUser, googleLogin, login, logout } from '@/lib/auth'
 import { quote } from '@/lib/providers'
 import { enter, manage, publish } from '@/lib/service'
+import { previewMessage, readOnlyPreview } from '@/lib/runtime'
 
 export async function POST(request: NextRequest) {
   const origin = request.headers.get('origin')
@@ -9,6 +10,7 @@ export async function POST(request: NextRequest) {
   if (!request.headers.get('content-type')?.startsWith('application/json') ||
     (origin && new URL(origin).host !== host && origin !== process.env.APP_URL && origin !== request.nextUrl.origin &&
       request.headers.get('sec-fetch-site') !== 'same-origin')) return NextResponse.json({ error: '요청 출처를 확인해 주세요.' }, { status: 403 })
+  if (readOnlyPreview()) return NextResponse.json({ error: previewMessage }, { status: 503 })
   try {
     const input = await request.text()
     if (input.length > 350000) throw new Error('전송 용량이 너무 큽니다.')

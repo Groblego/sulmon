@@ -61,3 +61,5 @@ PGlite와 데모 인증은 단일 프로세스 시안용입니다. 프로덕션 
 7. 서버를 재시작하거나 다시 배포합니다. 로그아웃 상태에서 설문 상세의 **참여하기 → Google로 계속하기**로 진행하고, 로그인 후 해당 설문으로 복귀하는지 확인합니다. 카카오톡·인스타그램 인앱 브라우저에서 Google 로그인이 제한되면 링크를 복사해 기본 브라우저에서 참여하세요.
 
 [Supabase 공식 Google 로그인 문서](https://supabase.com/docs/guides/auth/social-login/auth-google) · [리디렉션 URL 문서](https://supabase.com/docs/guides/auth/redirect-urls)
+
+Windows에서 Vercel 배포, Supabase 및 Google 로그인, API 테스트를 따라 하려면 [PowerShell 배포 안내](DEPLOY-POWERSHELL.md)를 참고하세요.

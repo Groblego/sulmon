@@ -3,12 +3,13 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { authReturn } from './auth-return'
+import { readOnlyPreview } from './runtime'
 
 const globals = globalThis as typeof globalThis & { sulmonDemoKey?: string }
 const demoKey = process.env.DEMO_SESSION_SECRET || (globals.sulmonDemoKey ??= randomBytes(32).toString('hex'))
-export const supabaseConfigured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)
+export const supabaseConfigured = !readOnlyPreview() && Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)
 export const googleEnabled = supabaseConfigured && process.env.ENABLE_GOOGLE_LOGIN === 'true' && Boolean(process.env.APP_URL)
-export const demoEnabled = !supabaseConfigured && (process.env.NODE_ENV !== 'production' || process.env.DEMO_MODE === 'true')
+export const demoEnabled = !readOnlyPreview() && !supabaseConfigured && !process.env.DATABASE_URL && (process.env.NODE_ENV !== 'production' || process.env.DEMO_MODE === 'true')
 const accounts = { owner: 'owner@example.test', guest: 'guest@example.test' } as const
 
 async function supabase() {

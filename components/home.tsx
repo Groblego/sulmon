@@ -4,7 +4,7 @@ import { Search, ChevronDown, ArrowDownUp, X } from 'lucide-react'
 import { categories, type Survey } from '@/lib/domain'
 import SurveyCard from './card'
 
-export default function Home({ surveys }: { surveys: Survey[] }) {
+export default function Home({ surveys, notice }: { surveys: Survey[]; notice?: string }) {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('전체')
   const [sort, setSort] = useState('latest')
@@ -23,6 +23,7 @@ export default function Home({ surveys }: { surveys: Survey[] }) {
       </div>
     </section>
     <section className="wrap catalog" aria-label="공개 설문">
+      {notice && <p className="notice" style={{ marginBottom: 14 }}>{notice}</p>}
       <div className="filters" aria-label="설문 카테고리">{['전체', ...categories].map(c => <button key={c} className={category === c ? 'active' : ''} aria-pressed={category === c} onClick={() => setCategory(c)}>{c}</button>)}</div>
       <div className="list-bar"><h2>전체 <span>{results.length}</span>개의 설문</h2><label className="sort"><ArrowDownUp size={15}/><select aria-label="정렬" value={sort} onChange={e => setSort(e.target.value)}><option value="latest">최신 등록순</option><option value="deadline">마감 임박순</option></select><ChevronDown size={14}/></label></div>
       <div className="survey-list">{results.map(s => <SurveyCard key={s.id} survey={s}/>)}

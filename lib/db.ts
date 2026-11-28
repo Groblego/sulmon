@@ -5,6 +5,7 @@ import { mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { Answers, Quote, Survey } from './domain'
 import { demoSurveys } from './seed'
+import { readOnlyPreview } from './runtime'
 
 export type Entry = { id: string; user: string; email: string; status: '본인 신고 완료' | '승인'; answers: Answers; created: string }
 export type Stored = Survey & {
@@ -17,7 +18,7 @@ type Database = { query: Query; transaction: <T>(fn: (query: Query) => Promise<T
 
 async function connect(): Promise<Database> {
   if (process.env.DATABASE_URL) {
-    const pool = new Pool({ connectionString: process.env.DATABASE_URL })
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3, connectionTimeoutMillis: 5000 })
     return {
       query: (sql, args) => pool.query(sql, args),
       async transaction(fn) {
@@ -63,10 +64,12 @@ function database() {
   })
 }
 export async function readState(): Promise<State> {
+  if (readOnlyPreview()) return { surveys: demoSurveys() }
   const result = await (await database()).query('SELECT data FROM sulmon_private.state WHERE id = 1')
   return result.rows[0].data as State
 }
 export async function updateState<T>(fn: (state: State) => T | Promise<T>): Promise<T> {
+  if (readOnlyPreview()) throw new Error('저장하려면 Supabase 연결이 필요합니다.')
   return (await database()).transaction(async query => {
     const result = await query('SELECT data FROM sulmon_private.state WHERE id = 1 FOR UPDATE')
     const state = result.rows[0].data as State
