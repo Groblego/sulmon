@@ -1,0 +1,75 @@
+import 'server-only'
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createServerClient } from '@supabase/ssr'
+import { cookies } from 'next/headers'
+import { authReturn } from './auth-return'
+
+const globals = globalThis as typeof globalThis & { sulmonDemoKey?: string }
+const demoKey = process.env.DEMO_SESSION_SECRET || (globals.sulmonDemoKey ??= randomBytes(32).toString('hex'))
+export const supabaseConfigured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)
+export const googleEnabled = supabaseConfigured && process.env.ENABLE_GOOGLE_LOGIN === 'true' && Boolean(process.env.APP_URL)
+export const demoEnabled = !supabaseConfigured && (process.env.NODE_ENV !== 'production' || process.env.DEMO_MODE === 'true')
+const accounts = { owner: 'owner@example.test', guest: 'guest@example.test' } as const
+
+async function supabase() {
+  const jar = await cookies()
+  return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    cookies: { getAll: () => jar.getAll(), setAll: values => values.forEach(({ name, value, options }) => jar.set(name, value, options)) }
+  })
+}
+const sign = (value: string) => createHmac('sha256', demoKey).update(value).digest('hex')
+export async function currentUser() {
+  if (supabaseConfigured) {
+    // Server Components cannot write refreshed cookies. Auth RPCs and the proxy can.
+    const jar = await cookies()
+    if (!jar.getAll().some(c => /^sb-.*-auth-token(?:\.\d+)?$/.test(c.name))) return null
+    const client = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+      cookies: { getAll: () => jar.getAll(), setAll: () => {} }
+    })
+    const { data: { user } } = await client.auth.getUser()
+    return user ? { id: user.id, email: user.email || '' } : null
+  }
+  if (!demoEnabled) return null
+  const value = (await cookies()).get('sulmon-demo')?.value || ''
+  const [account, exp, signature] = value.split('.')
+  if (!Object.hasOwn(accounts, account) || !Number.isFinite(Number(exp)) || Number(exp) <= Date.now() || !/^[a-f0-9]{64}$/.test(signature || '')) return null
+  if (!timingSafeEqual(Buffer.from(signature, 'hex'), Buffer.from(sign(account + '.' + exp), 'hex'))) return null
+  return { id: 'demo-' + account, email: accounts[account as keyof typeof accounts] }
+}
+export async function login(body: Record<string, unknown>) {
+  if (supabaseConfigured) {
+    const client = await supabase()
+    const credentials = { email: String(body.email || ''), password: String(body.password || '') }
+    const { data, error } = body.signup ? await client.auth.signUp(credentials) : await client.auth.signInWithPassword(credentials)
+    if (error) throw new Error('인증에 실패했습니다. 이메일과 비밀번호를 확인해 주세요.')
+    return { confirmation: !data.session }
+  }
+  if (!demoEnabled || typeof body.account !== 'string' || !Object.hasOwn(accounts, body.account)) throw new Error('로그인 방식을 선택해 주세요.')
+  const value = body.account + '.' + (Date.now() + 86400000)
+  ;(await cookies()).set('sulmon-demo', value + '.' + sign(value), { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 86400, secure: process.env.APP_URL?.startsWith('https://') })
+  return { confirmation: false }
+}
+export async function logout() {
+  if (supabaseConfigured) await (await supabase()).auth.signOut()
+  ;(await cookies()).delete('sulmon-demo')
+}
+
+export async function googleLogin(next: unknown) {
+  if (!googleEnabled) throw new Error('Google 로그인을 사용할 수 없습니다.')
+  const callback = new URL('/auth/callback', process.env.APP_URL!)
+  const client = await supabase()
+  const { data, error } = await client.auth.signInWithOAuth({
+    provider: 'google', options: { redirectTo: callback.href, skipBrowserRedirect: true }
+  })
+  if (error || !data.url) throw new Error('Google 로그인을 시작할 수 없습니다.')
+  ;(await cookies()).set('sulmon-oauth-return', authReturn(next), {
+    httpOnly: true, sameSite: 'lax', secure: callback.protocol === 'https:', path: '/auth/callback', maxAge: 600
+  })
+  return { url: data.url }
+}
+
+export async function exchangeCode(code: string) {
+  if (!googleEnabled) return false
+  const { error } = await (await supabase()).auth.exchangeCodeForSession(code)
+  return !error
+}

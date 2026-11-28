@@ -1,0 +1,35 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { currentUser, googleLogin, login, logout } from '@/lib/auth'
+import { quote } from '@/lib/providers'
+import { enter, manage, publish } from '@/lib/service'
+
+export async function POST(request: NextRequest) {
+  const origin = request.headers.get('origin')
+  const host = request.headers.get('host')
+  if (!request.headers.get('content-type')?.startsWith('application/json') ||
+    (origin && new URL(origin).host !== host && origin !== process.env.APP_URL && origin !== request.nextUrl.origin &&
+      request.headers.get('sec-fetch-site') !== 'same-origin')) return NextResponse.json({ error: '요청 출처를 확인해 주세요.' }, { status: 403 })
+  try {
+    const input = await request.text()
+    if (input.length > 350000) throw new Error('전송 용량이 너무 큽니다.')
+    const body = JSON.parse(input)
+    if (body.action === 'google-login') return NextResponse.json(await googleLogin(body.next))
+    if (body.action === 'login') return NextResponse.json(await login(body))
+    if (body.action === 'logout') {
+      await logout()
+      return NextResponse.json({})
+    }
+    const user = await currentUser()
+    if (!user) return NextResponse.json({ error: '로그인이 필요합니다.' }, { status: 401 })
+    switch (body.action) {
+      case 'quote': return NextResponse.json(quote(body.prize, body.quantity))
+      case 'publish': return NextResponse.json(await publish(user, body.draft, body.outcome))
+      case 'enter': return NextResponse.json(await enter(user, body.id, body.answers))
+      case 'approve':
+      case 'draw': return NextResponse.json(await manage(user, body.id, body.action, body.entryId))
+      default: return NextResponse.json({ error: '지원하지 않는 요청입니다.' }, { status: 400 })
+    }
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : '요청에 실패했습니다.' }, { status: 400 })
+  }
+}

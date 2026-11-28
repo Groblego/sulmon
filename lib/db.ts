@@ -1,0 +1,81 @@
+import 'server-only'
+import { PGlite } from '@electric-sql/pglite'
+import { Pool } from 'pg'
+import { mkdir } from 'node:fs/promises'
+import { dirname } from 'node:path'
+import type { Answers, Quote, Survey } from './domain'
+import { demoSurveys } from './seed'
+
+export type Entry = { id: string; user: string; email: string; status: '본인 신고 완료' | '승인'; answers: Answers; created: string }
+export type Stored = Survey & {
+  owner: string; order: Quote & { status: '테스트 결제 완료' }; entries: Entry[];
+  draw?: { winners: string[]; delivery: string; created: string }
+}
+type State = { surveys: Stored[] }
+type Query = (sql: string, args?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>
+type Database = { query: Query; transaction: <T>(fn: (query: Query) => Promise<T>) => Promise<T> }
+
+async function connect(): Promise<Database> {
+  if (process.env.DATABASE_URL) {
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL })
+    return {
+      query: (sql, args) => pool.query(sql, args),
+      async transaction(fn) {
+        const client = await pool.connect()
+        try {
+          await client.query('BEGIN')
+          const result = await fn((sql, args) => client.query(sql, args))
+          await client.query('COMMIT')
+          return result
+        } catch (error) {
+          await client.query('ROLLBACK')
+          throw error
+        } finally {
+          client.release()
+        }
+      }
+    }
+  }
+  if (process.env.NODE_ENV === 'production' && process.env.DEMO_MODE !== 'true') {
+    throw new Error('DATABASE_URL is required outside explicit demo mode.')
+  }
+  const location = process.env.PGLITE_PATH || '.local/postgres'
+  await mkdir(dirname(location), { recursive: true })
+  const db = new PGlite(location)
+  return {
+    query: (sql, args) => db.query(sql, args),
+    transaction: fn => db.transaction(tx => fn((sql, args) => tx.query(sql, args))),
+  }
+}
+
+const globalDb = globalThis as typeof globalThis & { sulmonDb?: Promise<Database> }
+function database() {
+  return globalDb.sulmonDb ??= (async () => {
+    const db = await connect()
+    await db.query('CREATE SCHEMA IF NOT EXISTS sulmon_private')
+    await db.query('CREATE TABLE IF NOT EXISTS sulmon_private.state (id integer PRIMARY KEY, data jsonb NOT NULL)')
+    await db.query('INSERT INTO sulmon_private.state (id, data) VALUES (1, $1) ON CONFLICT (id) DO NOTHING',
+      [JSON.stringify({ surveys: (process.env.SEED_DEMO === 'true' || (!process.env.DATABASE_URL && process.env.SEED_DEMO !== 'false')) ? demoSurveys() : [] })])
+    return db
+  })().catch(error => {
+    delete globalDb.sulmonDb
+    throw error
+  })
+}
+export async function readState(): Promise<State> {
+  const result = await (await database()).query('SELECT data FROM sulmon_private.state WHERE id = 1')
+  return result.rows[0].data as State
+}
+export async function updateState<T>(fn: (state: State) => T | Promise<T>): Promise<T> {
+  return (await database()).transaction(async query => {
+    const result = await query('SELECT data FROM sulmon_private.state WHERE id = 1 FOR UPDATE')
+    const state = result.rows[0].data as State
+    const value = await fn(state)
+    await query('UPDATE sulmon_private.state SET data = $1 WHERE id = 1', [JSON.stringify(state)])
+    return value
+  })
+}
+export function publicSurvey(s: Stored): Survey {
+  const { id, title, category, description, minutes, deadline, mode, url, questions, prize, winners, created } = s
+  return { id, title, category, description, minutes, deadline, mode, url, questions, prize, winners, created }
+}
