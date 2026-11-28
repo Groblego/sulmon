@@ -1,6 +1,6 @@
 import 'server-only'
 import { randomInt, randomUUID } from 'node:crypto'
-import { categories, isClosed, type Answers, type Draft, type Question } from './domain'
+import { categories, isClosed, type Answer, type Answers, type Draft, type Question } from './domain'
 import { updateState } from './db'
 import { attachmentIds, type Attachment } from './attachment-types'
 import { deliveryProvider, paymentProvider, quote } from './providers'
@@ -13,26 +13,37 @@ function validate(d: Draft) {
   assert(text(d.title, 120) && text(d.description, 1500) && categories.includes(d.category), '제목, 설명, 카테고리를 확인해 주세요.')
   assert(Number.isInteger(d.minutes) && d.minutes > 0 && d.minutes <= 180, '예상 소요 시간은 1~180분으로 입력해 주세요.')
   assert(typeof d.deadline === 'string' && Date.parse(d.deadline) > Date.now(), '미래 마감 일시를 선택해 주세요.')
-  assert(d.mode === 'internal', 'Google Forms 문항을 가져오거나 설문을 직접 작성해 주세요.')
+  if (d.mode === 'external' && !d.questions?.length) {
+    throw new Error('링크만으로는 게시할 수 없습니다. 등록 화면을 새로고침하고 Google Forms 가져오기를 눌러 문항을 확인해 주세요.')
+  }
   assert(Array.isArray(d.questions) && d.questions.length > 0 && d.questions.length <= 50, '문항을 1~50개 추가해 주세요.')
   assert(new Set(d.questions.map(q => q?.id)).size === d.questions.length, '문항 식별자가 중복되었습니다.')
   for (const q of d.questions) {
     assert(q && validId(q.id) && text(q.title, 200) && ['short', 'long', 'radio', 'check'].includes(q.type) && typeof q.required === 'boolean', '문항 유형과 질문을 확인해 주세요.')
     assert(q.description === undefined || (typeof q.description === 'string' && q.description.length <= 1000), '문항 설명을 확인해 주세요.')
+    assert(q.allowOther === undefined || (typeof q.allowOther === 'boolean' && ['radio', 'check'].includes(q.type)), '기타 보기 설정을 확인해 주세요.')
     if (q.type === 'radio' || q.type === 'check') {
-      assert(Array.isArray(q.options) && q.options.length >= 2 && q.options.length <= 20 && q.options.every(o => text(o, 150)) && new Set(q.options).size === q.options.length, '서로 다른 보기를 2~20개 입력해 주세요.')
+      assert(Array.isArray(q.options) && q.options.length + Number(!!q.allowOther) >= 2 && q.options.length + Number(!!q.allowOther) <= 20 && q.options.every(o => text(o, 150)) && new Set(q.options).size === q.options.length, '서로 다른 보기를 2~20개 입력해 주세요.')
     }
   }
 }
 function cleanQuestion(q: Question): Question {
-  return { id: q.id, type: q.type, title: q.title.trim(), ...(q.description?.trim() && { description: q.description.trim() }), required: q.required, options: ['radio', 'check'].includes(q.type) ? q.options : [] }
+  return { id: q.id, type: q.type, title: q.title.trim(), ...(q.description?.trim() && { description: q.description.trim() }), required: q.required, ...(q.allowOther && { allowOther: true }), options: ['radio', 'check'].includes(q.type) ? q.options : [] }
 }
 function validateAnswers(questions: Question[], values: unknown): Answers {
   assert(values && typeof values === 'object' && !Array.isArray(values), '응답을 확인해 주세요.')
   const record = values as Answers
-  const answers = Object.fromEntries(questions.map(q => {
+  const answers = Object.fromEntries(questions.map<[string, Answer]>(q => {
     const value = Object.hasOwn(record, q.id) ? record[q.id] : q.type === 'check' ? [] : ''
     const error = '응답을 확인해 주세요. ' + q.title
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      assert(q.allowOther && (q.type === 'radio' || q.type === 'check') &&
+        typeof value.other === 'string' && value.other.trim().length > 0 && value.other.trim().length <= 500 &&
+        Array.isArray(value.choices) && value.choices.every(choice => q.options.includes(choice)) &&
+        new Set(value.choices).size === value.choices.length && (q.type !== 'radio' || !value.choices.length),
+      '기타 응답을 확인해 주세요. ' + q.title)
+      return [q.id, { other: value.other.trim(), choices: value.choices }]
+    }
     if (q.type === 'check') {
       assert(Array.isArray(value) && value.every(v => q.options.includes(v)) && new Set(value).size === value.length && (!q.required || value.length), error)
       return [q.id, value]
@@ -43,7 +54,7 @@ function validateAnswers(questions: Question[], values: unknown): Answers {
     assert(q.type === 'radio' ? (!answer || q.options.includes(answer)) : answer.length <= (q.type === 'short' ? 500 : 5000), error)
     return [q.id, answer]
   }))
-  assert(Object.values(answers).some(answer => answer.length > 0), '응모하려면 문항에 하나 이상 응답해 주세요.')
+  assert(Object.values(answers).some(answer => typeof answer === 'object' && !Array.isArray(answer) ? Boolean(answer.other) : answer.length > 0), '응모하려면 문항에 하나 이상 응답해 주세요.')
   return answers
 }
 type User = { id: string; email: string }

@@ -29,6 +29,7 @@ export default function Register({ storageKey }: { storageKey: string }) {
   const [preview, setPreview] = useState(false)
   const [answers, setAnswers] = useState<Answers>({})
   const router = useRouter()
+  const editingQuestions = step === 1 || (step === 0 && draft.questions.length > 0)
 
   useEffect(() => {
     try {
@@ -72,9 +73,12 @@ export default function Register({ storageKey }: { storageKey: string }) {
   async function next() {
     setError('')
     try {
+      if (step === 0 && (importUrl ?? draft.url).trim()) {
+        throw new Error('입력한 링크를 가져오려면 Google Forms 가져오기를 눌러 주세요. 직접 작성하려면 링크를 지워 주세요.')
+      }
       if (step === 0 && (!draft.title.trim() || !draft.description.trim() || !(Date.parse(draft.deadline) > Date.now()))) throw new Error('제목, 설명과 미래 마감 일시를 입력해 주세요.')
       if (step === 1 && (!draft.questions.length || draft.questions.some(q =>
-        !q.title.trim() || ((q.type === 'radio' || q.type === 'check') && (q.options.length < 2 || q.options.some(o => !o.trim()) || new Set(q.options).size !== q.options.length))
+        !q.title.trim() || ((q.type === 'radio' || q.type === 'check') && (q.options.length + Number(!!q.allowOther) < 2 || q.options.some(o => !o.trim()) || new Set(q.options).size !== q.options.length))
       ))) throw new Error('문항을 추가하고 질문과 서로 다른 보기 두 개 이상을 입력해 주세요.')
       if (step === 1 && draft.mode === 'external') patch({ mode: 'internal', url: '' })
       if (step === 2) {
@@ -137,7 +141,7 @@ export default function Register({ storageKey }: { storageKey: string }) {
     setBusy(true)
     setError('')
     try {
-      const { id } = await send<{id: string}>({ action: 'publish', draft, outcome })
+      const { id } = await send<{id: string}>({ action: 'publish', draft: { ...draft, mode: 'internal', url: '' }, outcome })
       try { localStorage.removeItem(storageKey) } catch {}
       router.push('/surveys/' + id)
       router.refresh()
@@ -175,7 +179,8 @@ export default function Register({ storageKey }: { storageKey: string }) {
           <label className="field">마감 일시 (한국 표준시)<input required type="datetime-local" value={draft.deadline.slice(0, 16)} onChange={e => patch({ deadline: e.target.value ? e.target.value + ':00+09:00' : '' })}/></label>
         </div>
       </fieldset>}
-      {step === 1 && <>
+      {editingQuestions && <fieldset className="field-stack" disabled={importing || uploading}>
+          {step === 0 && <legend>문항 확인 및 편집 ({draft.questions.length}개)</legend>}
           {draft.questions.map((q, index) => <div className="question-editor field-stack" key={q.id}>
             <div className="editor-header"><strong>문항 {index + 1}</strong><div className="actions">
               <button type="button" className="icon-button" aria-label="위로 이동" disabled={!index} onClick={() => move(index, -1)}><ArrowUp size={16}/></button>
@@ -183,18 +188,23 @@ export default function Register({ storageKey }: { storageKey: string }) {
               <button type="button" className="icon-button" aria-label="문항 삭제" onClick={() => patch({ questions: draft.questions.filter(x => x.id !== q.id) })}><Trash2 size={16}/></button>
             </div></div>
             <label className="field">질문<input required value={q.title} maxLength={200} onChange={e => updateQuestion(index, { title: e.target.value })}/></label>
-            {q.description !== undefined && <label className="field">문항 설명<input value={q.description} maxLength={1000} onChange={e => updateQuestion(index, { description: e.target.value })}/></label>}
-            <div className="field-row"><label className="field">문항 유형<select value={q.type} onChange={e => updateQuestion(index, {type: e.target.value as Question['type']})}>{Object.entries(types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label><label className="choice"><input type="checkbox" checked={q.required} onChange={e => updateQuestion(index, { required: e.target.checked })}/>필수 응답</label></div>
+            <label className="field">문항 설명 (선택)<input value={q.description ?? ''} maxLength={1000} onChange={e => updateQuestion(index, { description: e.target.value })}/></label>
+            <div className="field-row"><label className="field">문항 유형<select value={q.type} onChange={e => {
+              const type = e.target.value as Question['type']
+              updateQuestion(index, { type, allowOther: type === 'radio' || type === 'check' ? q.allowOther : undefined })
+            }}>{Object.entries(types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label><label className="choice"><input type="checkbox" checked={q.required} onChange={e => updateQuestion(index, { required: e.target.checked })}/>필수 응답</label></div>
             {(q.type === 'radio' || q.type === 'check') && <div className="field-stack">
-              {q.options.map((option, i) => <div key={i} className="option-row"><label className="field">보기 {i + 1}<input required maxLength={150} value={option} onChange={e => updateQuestion(index, { options: q.options.map((o, j) => j === i ? e.target.value : o) })}/></label><button type="button" className="icon-button" aria-label={'보기 ' + (i + 1) + ' 삭제'} disabled={q.options.length <= 2} onClick={() => updateQuestion(index, { options: q.options.filter((_, j) => j !== i) })}><Trash2 size={16}/></button></div>)}
-              <button type="button" className="button outline" disabled={q.options.length >= 20} onClick={() => updateQuestion(index, { options: [...q.options, ''] })}>보기 추가</button>
+              {q.options.map((option, i) => <div key={i} className="option-row"><label className="field">보기 {i + 1}<input required maxLength={150} value={option} onChange={e => updateQuestion(index, { options: q.options.map((o, j) => j === i ? e.target.value : o) })}/></label><button type="button" className="icon-button" aria-label={'보기 ' + (i + 1) + ' 삭제'} disabled={q.options.length + Number(!!q.allowOther) <= 2} onClick={() => updateQuestion(index, { options: q.options.filter((_, j) => j !== i) })}><Trash2 size={16}/></button></div>)}
+              <button type="button" className="button outline" disabled={q.options.length + Number(!!q.allowOther) >= 20} onClick={() => updateQuestion(index, { options: [...q.options, ''] })}>보기 추가</button>
+              <label className="choice"><input type="checkbox" checked={!!q.allowOther} disabled={!q.allowOther && q.options.length >= 20}
+                onChange={e => updateQuestion(index, { allowOther: e.target.checked })}/>기타 (직접 입력) 허용</label>
             </div>}
           </div>)}
           <div className="actions">
             <button type="button" className="button outline" disabled={draft.questions.length >= maxQuestions} onClick={() => patch({ questions: [...draft.questions, { id: identifier(), title: '', type: 'short', required: true, options: ['', ''] }] })}><Plus size={17}/>문항 추가</button>
-            <button type="button" className="button outline" disabled={!draft.questions.length} onClick={() => { setAnswers({}); setPreview(!preview) }}><Eye size={17}/>{preview ? '미리보기 닫기' : '응답 화면 미리보기'}</button>
+            {step === 1 && <button type="button" className="button outline" disabled={!draft.questions.length} onClick={() => { setAnswers({}); setPreview(!preview) }}><Eye size={17}/>{preview ? '미리보기 닫기' : '응답 화면 미리보기'}</button>}
           </div>
-      </>}
+      </fieldset>}
       {step === 2 && <>
         <div className="prize-grid">{Object.entries(prizes).map(([key, p]) => <button type="button" className={draft.prize === key ? 'selected' : ''} key={key} onClick={() => patch({ prize: key as Prize })}><PrizeIcon prize={key as Prize}/><strong>{p.label}</strong><span>{p.name}</span><b>{won(p.unit)}</b></button>)}</div>
         <label className="field">당첨 인원<input required type="number" min={1} max={1000} value={draft.winners || ''} onChange={e => patch({ winners: +e.target.value })}/></label>
@@ -202,6 +212,11 @@ export default function Register({ storageKey }: { storageKey: string }) {
       {step === 3 && price && <>
         <SurveyCard variant="preview" survey={{ ...draft, created: new Date().toISOString() }}/>
         <Attachments items={draft.attachments}/>
+        <details>
+          <summary>게시할 문항 확인 ({draft.questions.length}개)</summary>
+          <fieldset disabled><QuestionForm questions={draft.questions} answers={{}} onChange={() => {}}/></fieldset>
+        </details>
+        <div className="actions"><button type="button" className="button outline" disabled={busy} onClick={() => { setError(''); setStep(1) }}>문항 수정</button></div>
         <p className="notice"><Gift size={17}/>테스트 결제입니다. 실제로 청구되거나 상품이 발송되지 않습니다.</p>
         <dl className="receipt"><div><dt>상품 단가</dt><dd>{won(price.unit)}</dd></div><div><dt>경품 금액 ({price.quantity}개)</dt><dd>{won(price.subtotal)}</dd></div><div><dt>플랫폼 수수료 ({Math.round(price.rate * 100)}%)</dt><dd>{won(price.fee)}</dd></div><div><dt>총 결제액</dt><dd>{won(price.total)}</dd></div></dl>
         <div className="actions"><button type="button" className="button primary" disabled={busy} onClick={() => pay('success')}>테스트 결제 및 게시</button><button type="button" className="button outline" disabled={busy} onClick={() => pay('failure')}>결제 실패 테스트</button><button type="button" className="button outline" disabled={busy} onClick={() => pay('cancel')}>결제 취소</button></div>

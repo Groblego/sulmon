@@ -7,14 +7,15 @@ export const prizes = {
   delivery: { name: '배달 모바일 상품권', unit: 10000, kind: 'delivery', label: '배달 상품권' },
 } as const
 export type Prize = keyof typeof prizes
-export type Question = { id: string; title: string; description?: string; type: 'short' | 'long' | 'radio' | 'check'; required: boolean; options: string[] }
+export type Question = { id: string; title: string; description?: string; type: 'short' | 'long' | 'radio' | 'check'; required: boolean; options: string[]; allowOther?: boolean }
 export type Draft = {
   id: string; title: string; category: typeof categories[number]; description: string; minutes: number;
   attachments?: Attachment[];
   deadline: string; mode: 'internal' | 'external'; url: string; questions: Question[]; prize: Prize; winners: number
 }
 export type Survey = Draft & { created: string }
-export type Answers = Record<string, string | string[]>
+export type Answer = string | string[] | { other: string; choices: string[] }
+export type Answers = Record<string, Answer>
 export type Quote = { unit: number; quantity: number; rate: number; subtotal: number; fee: number; total: number }
 export const won = (n: number) => n.toLocaleString('ko-KR') + '원'
 export const isClosed = (s: Survey) => Date.parse(s.deadline) <= Date.now()

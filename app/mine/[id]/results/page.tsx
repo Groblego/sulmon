@@ -37,10 +37,12 @@ export default async function SurveyResultsPage({ params }: { params: Promise<{ 
         for (const entry of survey.entries) {
           const value = Object.hasOwn(entry.answers, q.id) ? entry.answers[q.id] : undefined
           if (choiceQuestion) {
-            const selections = q.type === 'check' && Array.isArray(value) ? value :
-              q.type === 'radio' && typeof value === 'string' ? [value] : []
+            const other = value && typeof value === 'object' && !Array.isArray(value) ? value : undefined
+            const selections = other?.choices ?? ( q.type === 'check' && Array.isArray(value) ? value :
+              q.type === 'radio' && typeof value === 'string' ? [value] : [])
             const valid = [...new Set(selections)].filter(option => counts.has(option))
-            if (valid.length) answered++
+            if (other) written.push({ id: entry.id, text: other.other })
+            if (valid.length || other) answered++
             for (const option of valid) counts.set(option, counts.get(option)! + 1)
           } else if (typeof value === 'string' && value.trim()) {
             answered++
@@ -61,7 +63,12 @@ export default async function SurveyResultsPage({ params }: { params: Promise<{ 
                   <div className="results-bar" aria-hidden="true"><span style={{ width: 100 * share + '%' }}/></div>
                 </li>
               })}
+              {q.allowOther && <li><div><span>기타 (직접 입력)</span><strong>{number.format(written.length)}명 · {percent.format(answered ? written.length / answered : 0)}</strong></div></li>}
             </ul>
+            {written.length > 0 && <details className="results-written">
+              <summary>기타 응답 {number.format(written.length)}개 보기</summary>
+              <ul>{written.map(answer => <li key={answer.id}>{answer.text}</li>)}</ul>
+            </details>}
           </> : written.length ? <details className="results-written">
             <summary>주관식 응답 {number.format(written.length)}개 보기</summary>
             <ul>{written.map(answer => <li key={answer.id}>{answer.text}</li>)}</ul>

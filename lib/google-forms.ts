@@ -57,15 +57,21 @@ function parseForm(html: string): ImportedForm {
     if (!type || !title || title.length > 200 || description.length > 1000 || entries?.length !== 1 ||
       ![0, 1].includes(entry?.[2]) || entry?.[4]?.length) throw new Error(unsupported)
     const options: string[] = []
+    let allowOther = false
     if (type === 'radio' || type === 'check') {
       if (!Array.isArray(entry[1]) || entry[1].length < 2 || entry[1].length > 20) throw new Error(unsupported)
       for (const option of entry[1]) {
         const label = typeof option?.[0] === 'string' ? option[0].trim() : ''
-        if (!label || label.length > 150 || option[2] != null || option[4] || option[5] || options.includes(label)) throw new Error(unsupported)
+        if (option?.[2] != null || option?.[5]) throw new Error(unsupported)
+        if (option?.[4] === 1 && !allowOther) {
+          allowOther = true
+          continue
+        }
+        if (!label || label.length > 150 || option[4] || options.includes(label)) throw new Error(unsupported)
         options.push(label)
       }
     }
-    return { id: randomUUID(), title, ...(description && { description }), type, required: entry[2] === 1, options }
+    return { id: randomUUID(), title, ...(description && { description }), type, required: entry[2] === 1, options, ...(allowOther && { allowOther }) }
   })
   const title = [form[8], payload[3]].find(value => typeof value === 'string' && value.trim())?.trim() ?? ''
   const description = typeof form[0] === 'string' ? form[0].trim() : ''
