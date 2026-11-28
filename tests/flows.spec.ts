@@ -108,13 +108,19 @@ test('모바일 직접 설문 등록, 결제 실패·취소·재시도, 응답 �
 })
 
 test('Google Forms 가져오기, 필수 응답 검증, 결제 중복 방지 및 마감 추첨', async ({ page, browser }) => {
-  const googleUrl = 'https://forms.gle/test-form'
+  const googleUrl = 'forms.gle/test-form?usp=sf_link'
   expect((await post(page, { action: 'import-google-form', url: googleUrl })).status()).toBe(401)
   await signIn(page, '등록자', '/register')
   await page.getByLabel('Google Forms 응답 링크').fill('https://example.com')
   await page.getByRole('button', { name: 'Google Forms 가져오기' }).click()
   await expect(page.getByRole('main').getByRole('alert')).toContainText('응답용 Google Forms 링크')
   expect((await post(page, { action: 'import-google-form', url: 'https://forms.gle/invalid-redirect' })).status()).toBe(400)
+  expect((await post(page, { action: 'import-google-form', url: 'https://forms.gle/loop' })).status()).toBe(400)
+  for (const url of ['https://forms.gle/redirect-chain', 'https://docs.google.com/forms/d/e/test-form/viewform']) {
+    const imported = await post(page, { action: 'import-google-form', url })
+    expect(imported.status()).toBe(200)
+    expect(await imported.json()).toMatchObject({ title: 'Google Forms 가져오기 테스트' })
+  }
   const blocked = await post(page, { action: 'import-google-form', url: 'https://forms.gle/blocked-link' })
   expect(blocked.status()).toBe(400)
   expect(await blocked.json()).toMatchObject({ error: expect.stringContaining('docs.google.com') })

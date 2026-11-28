@@ -10,14 +10,15 @@ const unavailable = 'Google Forms를 열 수 없습니다. 로그인 없이 응�
 const shortLinkUnavailable = 'Google Forms 단축 링크를 열 수 없습니다. 브라우저에서 링크를 연 뒤 주소창의 docs.google.com 응답 주소를 붙여넣어 주세요.'
 const types: Partial<Record<number, Question['type']>> = { 0: 'short', 1: 'long', 2: 'radio', 3: 'radio', 4: 'check', 5: 'radio', 6: 'info', 8: 'info' }
 const maxBytes = 2_000_000
+const maxRedirects = 5
 
 class UnsupportedItem extends Error {}
 
 function formUrl(value: string) {
-  const url = new URL(value)
+  const url = new URL(/^(forms\.gle|docs\.google\.com)\//i.test(value) ? 'https://' + value : value)
   if (url.protocol !== 'https:' || url.username || url.password || url.port) throw new Error(invalidLink)
   if (url.hostname === 'forms.gle' && /^\/[\w-]+\/?$/.test(url.pathname)) return new URL(url.pathname, url.origin)
-  const path = url.pathname.match(/^\/forms\/d\/(?:e\/)?[\w-]+\/viewform\/?$/)
+  const path = url.pathname.match(/^\/forms\/(?:u\/\d+\/)?d\/(?:e\/)?[\w-]+\/viewform\/?$/)
   if (url.hostname === 'docs.google.com' && path) return new URL(path[0].replace(/\/$/, ''), url.origin)
   throw new Error(invalidLink)
 }
@@ -126,7 +127,10 @@ export async function importGoogleForm(value: unknown): Promise<ImportedForm> {
   } catch { throw new Error(invalidLink) }
 
   const signal = AbortSignal.timeout(8000)
-  for (let hop = 0; hop < 3; hop++) {
+  const visited = new Set<string>()
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    if (visited.has(url.href)) throw new Error(unavailable)
+    visited.add(url.href)
     let response: Response
     try { response = await fetch(url, { redirect: 'manual', cache: 'no-store', signal }) }
     catch { throw new Error(url.hostname === 'forms.gle' ? shortLinkUnavailable : unavailable) }
@@ -136,7 +140,7 @@ export async function importGoogleForm(value: unknown): Promise<ImportedForm> {
       try {
         if (!location) throw new Error(unavailable)
         url = formUrl(new URL(location, url).href)
-      } catch { throw new Error(unavailable) }
+      } catch { throw new Error(url.hostname === 'forms.gle' ? shortLinkUnavailable : unavailable) }
       continue
     }
     if (!response.ok && url.hostname === 'forms.gle') throw new Error(shortLinkUnavailable)

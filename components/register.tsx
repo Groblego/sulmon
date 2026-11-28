@@ -161,7 +161,7 @@ export default function Register({ storageKey }: { storageKey: string }) {
     <form className="panel field-stack" onSubmit={e => { e.preventDefault(); if (step < 3 && !importing && !uploading) void next() }}>
       <h2>{steps[step]}</h2>
       {step === 0 && <fieldset className="field-stack" disabled={importing}>
-        <label className="field">Google Forms 응답 링크<input inputMode="url" maxLength={2048} placeholder="https://forms.gle/…" value={importUrl ?? draft.url} onChange={e => setImportUrl(e.target.value)}/></label>
+        <label className="field">Google Forms 응답 링크<input inputMode="url" maxLength={2048} placeholder="forms.gle/… 또는 docs.google.com/forms/…" value={importUrl ?? draft.url} onChange={e => setImportUrl(e.target.value)}/></label>
         <div className="actions"><button type="button" className="button outline" disabled={uploading || !(importUrl ?? draft.url).trim() || !draft.id} onClick={importForm}><Download size={17}/>{importing ? '가져오는 중…' : 'Google Forms 가져오기'}</button></div>
         <label className="field">설문 제목<input required maxLength={120} value={draft.title} placeholder="설문의 제목을 입력하세요" onChange={e => patch({ title: e.target.value })}/></label>
         <label className="field">카테고리<select value={draft.category} onChange={e => patch({ category: e.target.value as Draft['category'] })}>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
