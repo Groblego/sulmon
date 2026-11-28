@@ -62,6 +62,11 @@ function database() {
       data jsonb NOT NULL, updated timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY (owner, kind, id)
     )`)
+    await db.query(`CREATE TABLE IF NOT EXISTS sulmon_private.survey_attachments (
+      id text PRIMARY KEY, owner text NOT NULL, survey_id text,
+      name text NOT NULL, kind text NOT NULL, mime text NOT NULL, content bytea NOT NULL,
+      created timestamptz NOT NULL DEFAULT now()
+    )`)
     return db
   })().catch(error => {
     delete globalDb.sulmonDb
@@ -84,8 +89,8 @@ export async function updateState<T>(fn: (state: State, query: Query) => T | Pro
   })
 }
 export function publicSurvey(s: Stored): Survey {
-  const { id, title, category, description, minutes, deadline, mode, url, questions, prize, winners, created } = s
-  return { id, title, category, description, minutes, deadline, mode, url, questions, prize, winners, created }
+  const { id, title, category, description, minutes, deadline, mode, url, questions, prize, winners, created, attachments } = s
+  return { id, title, category, description, minutes, deadline, mode, url, questions, prize, winners, created, attachments }
 }
 
 export async function archiveQuery(sql: string, args: unknown[]) {

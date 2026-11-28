@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
       case 'survey-workspace': return NextResponse.json(await loadWorkspace(user.id))
       case 'save-survey-draft': return NextResponse.json(await saveDraft(user.id, body.draft))
       case 'delete-survey-item': return NextResponse.json(await deleteItem(user.id, body.kind, body.id))
-      case 'generate-survey-questions': return NextResponse.json(await generateQuestions(user.id, body.prompt, body.count))
+      case 'generate-survey-questions': return NextResponse.json(await generateQuestions(user.id, body.prompt, body.count, body.context))
       case 'quote': return NextResponse.json(quote(body.prize, body.quantity))
       case 'publish': return NextResponse.json(await publish(user, body.draft, body.outcome))
       case 'enter': return NextResponse.json(await enter(user, body.id, body.answers))

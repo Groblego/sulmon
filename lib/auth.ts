@@ -10,7 +10,7 @@ const globals = globalThis as typeof globalThis & { sulmonDemoKey?: string }
 const demoKey = process.env.DEMO_SESSION_SECRET || (globals.sulmonDemoKey ??= randomBytes(32).toString('hex'))
 export const supabaseConfigured = !readOnlyPreview() && Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)
 function googleOrigin() {
-  if (!supabaseConfigured || process.env.ENABLE_GOOGLE_LOGIN !== 'true' || !process.env.APP_URL) return null
+  if (!process.env.APP_URL) return null
   try {
     const url = new URL(process.env.APP_URL)
     if (url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))) return url.origin
@@ -18,7 +18,15 @@ function googleOrigin() {
   return null
 }
 
-export const googleLoginOrigin = googleOrigin()
+const configuredGoogleOrigin = googleOrigin()
+export const googleConfigChecks = {
+  productionDatabaseConfigured: !readOnlyPreview(),
+  googleFlagEnabled: process.env.ENABLE_GOOGLE_LOGIN === 'true',
+  appUrlValid: configuredGoogleOrigin !== null,
+  supabaseUrlPresent: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL),
+  supabasePublishableKeyPresent: Boolean(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY),
+}
+export const googleLoginOrigin = supabaseConfigured && googleConfigChecks.googleFlagEnabled ? configuredGoogleOrigin : null
 export const googleEnabled = googleLoginOrigin !== null
 export const demoEnabled = !readOnlyPreview() && !emailLoginEnabled && !supabaseConfigured && !process.env.DATABASE_URL && (process.env.NODE_ENV !== 'production' || process.env.DEMO_MODE === 'true')
 const accounts = { owner: 'owner@example.test', guest: 'guest@example.test' } as const

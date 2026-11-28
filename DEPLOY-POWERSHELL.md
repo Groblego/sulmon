@@ -115,3 +115,18 @@ Invoke-RestMethod 'http://localhost:3000/api/example'
 ```
 
 새 API가 사용자의 등록 내역이나 응답을 읽는다면 서버에서 세션과 설문 소유권을 확인하세요. 결제·쿠폰 업체의 키는 서버 환경 변수로 등록하고, 테스트 결제 제공업체 연결 지점은 [lib/providers.ts](lib/providers.ts)를 참고하세요.
+
+## 6. GPT 설문 생성 연결
+
+1. [OpenAI Platform API Keys](https://platform.openai.com/api-keys)에서 API 프로젝트의 키를 만듭니다. 해당 프로젝트에서 API 호출을 사용할 수 있도록 결제와 사용 한도를 확인합니다.
+2. Vercel의 **Settings → Environment Variables**에서 **Type: Secret**, **Key: OPENAI_API_KEY**, **Value: 발급받은 API 키**, **Environments: Production**으로 저장합니다. 키를 저장소나 브라우저용 환경 변수에 넣지 마세요.
+3. 기본 모델은 gpt-4.1-mini입니다. 다른 모델을 쓰려면 구조화된 출력을 지원하는 모델 ID를 **Config** 변수 OPENAI_SURVEY_MODEL에 저장합니다.
+4. Production을 재배포한 뒤, 로그인하고 **설문 등록 → GPT 설문 도우미**에서 생성할 문항 수와 초안을 입력합니다. **GPT로 문항 만들기**를 누르고 제안을 확인한 뒤 설문에 추가합니다. 제목·카테고리·설명이 있으면 문항 생성에 함께 사용됩니다.
+
+PowerShell에서 변수 이름을 확인하거나 새 키를 등록할 때는 다음 명령을 사용할 수 있습니다. env add가 값을 물을 때 붙여 넣으세요.
+
+```powershell
+npx.cmd vercel@latest env ls
+npx.cmd vercel@latest env add OPENAI_API_KEY production
+npx.cmd vercel@latest deploy --prod
+```

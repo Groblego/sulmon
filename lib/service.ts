@@ -2,6 +2,7 @@ import 'server-only'
 import { randomInt, randomUUID } from 'node:crypto'
 import { categories, isClosed, type Answers, type Draft, type Question } from './domain'
 import { updateState } from './db'
+import { attachmentIds, type Attachment } from './attachment-types'
 import { deliveryProvider, paymentProvider, quote } from './providers'
 
 const assert = (valid: unknown, message: string) => { if (!valid) throw new Error(message) }
@@ -63,9 +64,19 @@ export async function publish(user: User, draft: Draft, outcome: string) {
     validate(draft)
     const order = quote(draft.prize, draft.winners)
     await paymentProvider.confirm(outcome)
+    const ids = attachmentIds(draft.attachments)
+    const attachments: Attachment[] = []
+    for (const attachment of ids) {
+      const { rows } = await query(
+        'UPDATE sulmon_private.survey_attachments SET survey_id = $1 WHERE id = $2 AND owner = $3 AND survey_id IS NULL RETURNING id, name, kind',
+        [draft.id, attachment, user.id],
+      )
+      if (!rows.length) throw new Error('첨부 자료를 찾을 수 없습니다. 삭제 후 다시 올려 주세요.')
+      attachments.push(rows[0] as Attachment)
+    }
     const { id, title, category, description, minutes, deadline, mode, url, questions, prize, winners } = draft
     state.surveys.push({
-      id, title: title.trim(), category, description: description.trim(), minutes, deadline: new Date(deadline).toISOString(),
+      id, title: title.trim(), category, attachments, description: description.trim(), minutes, deadline: new Date(deadline).toISOString(),
       mode, url: mode === 'external' ? url : '', questions: mode === 'internal' ? questions.map(cleanQuestion) : [], prize, winners,
       owner: user.id, created: new Date().toISOString(), entries: [], order: { ...order, status: '테스트 결제 완료' }
     })

@@ -71,7 +71,7 @@ export default function SurveyAssistant({ draft, open, remaining, canApply, onAp
       <form className="field-stack" onSubmit={e => {
         e.preventDefault()
         void run(async () => {
-          setResult(await send<SavedItem<PromptResult>>({ action: 'generate-survey-questions', prompt, count: Number(count) }))
+          setResult(await send<SavedItem<PromptResult>>({ action: 'generate-survey-questions', prompt, count: Number(count), context: { title: draft.title, category: draft.category, description: draft.description } }))
           setMessage('프롬프트와 생성 문항을 보관함에 저장했습니다.')
         })
       }}>

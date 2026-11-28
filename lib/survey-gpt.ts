@@ -52,7 +52,7 @@ function validateQuestions(value: unknown, count: number): SuggestedQuestion[] {
 
 const pending = new Set<string>()
 
-export async function generateQuestions(owner: string, input: unknown, count: unknown) {
+export async function generateQuestions(owner: string, input: unknown, count: unknown, context?: unknown) {
   if (typeof input !== 'string' || input.length > maxPromptLength || !input.trim() ||
       typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > maxGeneratedQuestions) {
     throw new Error('문항 수와 질문 초안을 확인해 주세요.')
@@ -61,6 +61,12 @@ export async function generateQuestions(owner: string, input: unknown, count: un
   if (!key) throw new Error('GPT 연결 설정이 필요합니다.')
   if (pending.has(owner)) throw new Error('이미 문항을 생성하고 있습니다.')
   const prompt = input.trim()
+  const source = context && typeof context === 'object' ? context as Record<string, unknown> : {}
+  const draftContext = {
+    title: typeof source.title === 'string' ? source.title.slice(0, 120) : '',
+    category: typeof source.category === 'string' ? source.category.slice(0, 50) : '',
+    description: typeof source.description === 'string' ? source.description.slice(0, 1500) : '',
+  }
   pending.add(owner)
   try {
     await reserveGeneration(owner)
@@ -74,7 +80,7 @@ export async function generateQuestions(owner: string, input: unknown, count: un
           model: process.env.OPENAI_SURVEY_MODEL || 'gpt-4.1-mini',
           store: false,
           max_completion_tokens: 6000,
-          messages: [{ role: 'system', content: instructions }, { role: 'user', content: JSON.stringify({ count, prompt }) }],
+          messages: [{ role: 'system', content: instructions }, { role: 'user', content: JSON.stringify({ count, prompt, survey: draftContext }) }],
           response_format: { type: 'json_schema', json_schema: { name: 'survey_questions', strict: true, schema } },
         }),
       })

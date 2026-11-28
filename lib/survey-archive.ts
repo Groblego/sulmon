@@ -1,6 +1,7 @@
 import 'server-only'
 import { categories, prizes, type Draft } from './domain'
 import { archiveQuery } from './db'
+import { attachmentIds } from './attachment-types'
 import { maxQuestions, questionTypes, type PromptResult, type SavedItem, type SurveyWorkspace } from './survey-workspace'
 
 const validId = (value: unknown) => typeof value === 'string' && /^[\w-]{1,80}$/.test(value)
@@ -26,7 +27,13 @@ function normalizeDraft(draft: Draft): Draft {
     return { id: q.id, title: q.title, type: q.type, required: q.required, options: q.options }
   })
   if (new Set(questions.map(q => q.id)).size !== questions.length) throw new Error('문항 식별자가 중복되었습니다.')
-  return { id, title, category, description, minutes, deadline, mode, url, prize, winners, questions }
+  const ids = attachmentIds(draft.attachments)
+  const attachments = ids.map((attachmentId, index) => {
+    const item = draft.attachments![index]
+    if (!boundedText(item.name, 160) || !['image', 'video', 'file'].includes(item.kind)) throw new Error('첨부 자료를 확인해 주세요.')
+    return { id: attachmentId, name: item.name, kind: item.kind }
+  })
+  return { id, title, category, description, minutes, deadline, mode, url, prize, winners, questions, attachments }
 }
 
 export async function saveDraft(owner: string, draft: Draft) {

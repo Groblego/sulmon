@@ -1,3 +1,5 @@
+import type { Attachment } from './attachment-types'
+
 export const categories = ['대학생', 'IT·테크', '소비·생활', '문화·취미', '기타'] as const
 export const prizes = {
   coffee: { name: '스타벅스 아이스 아메리카노', unit: 5000, kind: 'coffee', label: '커피 쿠폰' },
@@ -8,6 +10,7 @@ export type Prize = keyof typeof prizes
 export type Question = { id: string; title: string; type: 'short' | 'long' | 'radio' | 'check'; required: boolean; options: string[] }
 export type Draft = {
   id: string; title: string; category: typeof categories[number]; description: string; minutes: number;
+  attachments?: Attachment[];
   deadline: string; mode: 'internal' | 'external'; url: string; questions: Question[]; prize: Prize; winners: number
 }
 export type Survey = Draft & { created: string }

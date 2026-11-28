@@ -6,6 +6,7 @@ import SurveyCard from './card'
 import Share from './share'
 import QuestionForm from './question-form'
 import { send } from '@/lib/client'
+import Attachments from './attachments'
 import { isClosed, type Answers, type Survey } from '@/lib/domain'
 
 export default function Detail({ survey, user, entered, opening }: { survey: Survey; user: boolean; entered: string; opening: boolean }) {
@@ -29,6 +30,7 @@ export default function Detail({ survey, user, entered, opening }: { survey: Sur
     <Link className="button primary participate" href={'/login?next=' + encodeURIComponent('/surveys/' + survey.id + '?participate=1')}>참여하기 {survey.mode === 'external' && <ArrowUpRight size={16}/>}</Link>
   return <>
     <SurveyCard survey={survey} variant="detail" action={action}/>
+    {!!survey.attachments?.length && <section className="panel"><h2>참고 자료</h2><Attachments items={survey.attachments}/></section>}
     {inApp && <aside className="notice browser-help"><strong>인앱 브라우저에서 열렸어요.</strong><p>로그인이나 응답에 문제가 있다면 앱 메뉴의 ‘기본 브라우저에서 열기’를 선택하세요. 메뉴에 없다면 아래에서 링크를 복사한 후 Safari 또는 Chrome 주소창에 붙여넣으세요.</p><Share id={survey.id} title={survey.title}/></aside>}
     {status ? <section className="panel completion" aria-live="polite"><CheckCircle2/><h2>{status === '본인 신고 완료' ? '응답 완료를 알렸어요' : '추첨 응모가 완료됐어요'}</h2><p>{status === '본인 신고 완료' ? '등록자가 승인하면 추첨에 포함됩니다.' : '같은 계정으로는 한 번만 응모할 수 있습니다.'}</p><Link className="button outline" href="/entries">내 응모함 보기</Link></section> :
     show && !closed && <section className="panel" id="participation">
