@@ -52,20 +52,30 @@ function validateQuestions(value: unknown, count: number): SuggestedQuestion[] {
 
 const upstreamCodes = new Set([
   'invalid_api_key', 'insufficient_quota', 'rate_limit_exceeded', 'model_not_found',
-  'unsupported_value', 'invalid_request_error', 'invalid_json_schema',
+  'unsupported_value', 'invalid_request_error', 'invalid_json_schema', 'billing_hard_limit_reached',
 ])
 
 async function openAIError(response: Response) {
   const body = await response.json().catch(() => null)
-  const code = body?.error?.code
+  const rawCode = body?.error?.code
+  const type = body?.error?.type
+  const code = upstreamCodes.has(rawCode) ? rawCode : upstreamCodes.has(type) ? type : 'unclassified'
+  const retryHeader = response.headers.get('retry-after')
+  const retrySeconds = retryHeader && /^\d{1,6}$/.test(retryHeader) ? Number(retryHeader) : undefined
+  const rateLimitReached = response.headers.get('x-ratelimit-remaining-requests') === '0' ||
+    response.headers.get('x-ratelimit-remaining-tokens') === '0'
   console.warn('[survey-gpt] OpenAI request rejected', {
-    status: response.status, code: upstreamCodes.has(code) ? code : 'unclassified',
+    status: response.status, code, retrySeconds, rateLimitReached,
   })
   if (response.status === 401 || code === 'invalid_api_key') return 'OpenAI API 키가 유효하지 않습니다. Vercel의 키 설정을 확인해 주세요.'
-  if (code === 'insufficient_quota') return 'OpenAI API 사용 한도에 도달했습니다. 프로젝트의 결제 또는 한도를 확인해 주세요.'
+  if (code === 'insufficient_quota' || code === 'billing_hard_limit_reached') return 'OpenAI API 사용 한도에 도달했습니다. 프로젝트의 결제 또는 한도를 확인해 주세요.'
   if (code === 'model_not_found' || response.status === 404) return '설문 생성 모델을 사용할 수 없습니다. 모델 설정과 접근 권한을 확인해 주세요.'
   if (response.status === 403) return 'OpenAI API 프로젝트에서 해당 요청을 허용하지 않습니다. 모델과 키 권한을 확인해 주세요.'
-  if (response.status === 429) return 'GPT 요청이 일시적으로 많습니다. 잠시 후 다시 시도해 주세요.'
+  if (response.status === 429) {
+    if (retrySeconds && retrySeconds > 0) return `OpenAI 요청이 제한됐습니다. ${retrySeconds}초 후 다시 시도해 주세요.`
+    if (code === 'rate_limit_exceeded' || rateLimitReached) return 'OpenAI 요청 또는 토큰 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.'
+    return 'OpenAI가 요청을 제한했습니다(429). 세부 사유를 확인할 수 없어 API 프로젝트의 사용량과 한도를 확인해 주세요.'
+  }
   return 'OpenAI가 문항 생성 요청을 처리하지 못했습니다. Vercel 로그에서 [survey-gpt]를 확인해 주세요.'
 }
 
