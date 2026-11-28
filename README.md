@@ -63,3 +63,11 @@ PGlite와 데모 인증은 단일 프로세스 시안용입니다. 프로덕션 
 [Supabase 공식 Google 로그인 문서](https://supabase.com/docs/guides/auth/social-login/auth-google) · [리디렉션 URL 문서](https://supabase.com/docs/guides/auth/redirect-urls)
 
 Windows에서 Vercel 배포, Supabase 및 Google 로그인, API 테스트를 따라 하려면 [PowerShell 배포 안내](DEPLOY-POWERSHELL.md)를 참고하세요.
+
+## GPT 설문 도우미와 보관함
+
+서버 환경에 `OPENAI_API_KEY`를 설정하면 설문 등록 화면의 **GPT 설문 도우미**를 사용할 수 있습니다. 필요하면 구조화된 응답을 지원하는 모델을 `OPENAI_SURVEY_MODEL`로 지정합니다. 기본 모델은 `gpt-4.1-mini`입니다. 제한된 클라우드 네트워크에서는 OpenAI API의 `api.openai.com`에 대한 HTTPS 접근이 필요합니다.
+
+계정별 생성 요청은 UTC 기준 하루 20회까지 가능합니다. 문항 수(1~20개)와 질문 초안을 입력하면 GPT가 질문과 문항 유형, 보기를 제안합니다. **설문에 추가**를 누르면 현재 문항 뒤에 추가되며 편집기에서 수정할 수 있습니다. 생성에 성공하면 프롬프트와 생성 문항이 보관함에 저장됩니다. **보관함 → 현재 설문 저장**으로 미완성 설문을 저장하고 같은 계정에서 다시 열 수 있습니다. 게시된 설문은 기존 **내 설문**에서 관리합니다.
+
+Supabase Auth와 해당 프로젝트의 `DATABASE_URL`을 사용하면 보관함은 Supabase Postgres의 비공개 스키마에 계정별로 저장됩니다. 로컬 데모는 같은 흐름을 PGlite로 실행합니다. 데모 계정은 공유되므로 비공개 설문이나 개인정보가 포함된 초안을 입력하지 마세요. 생성 요청 시 질문 초안이 OpenAI API로 전송됩니다.

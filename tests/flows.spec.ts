@@ -150,3 +150,54 @@ test('외부 설문, 결제 중복 방지, 본인 신고·등록자 승인·마�
   expect(repeated.delivery).toBe('테스트 발송 완료')
   await guest.close()
 })
+
+test('GPT 제안 적용, 임시 설문 복원 및 계정별 보관함', async ({ page, browser }) => {
+  await signIn(page, '등록자', '/register')
+  await page.getByRole('button', { name: 'GPT 설문 도우미' }).click()
+  const assistant = page.getByRole('complementary', { name: 'GPT 설문 도우미' })
+  await assistant.getByLabel('문항 수').fill('1')
+  await assistant.getByLabel('문항 초안').fill('카페 방문 만족도')
+  await page.route('**/api/service', async route => {
+    const body = route.request().postDataJSON()
+    if (body.action !== 'generate-survey-questions') return route.continue()
+    expect(body).toMatchObject({ prompt: '카페 방문 만족도', count: 1 })
+    await route.fulfill({ json: {
+      id: randomUUID(), updated: new Date().toISOString(),
+      data: { prompt: body.prompt, count: 1, questions: [
+        { title: '카페 방문에 얼마나 만족하셨나요?', type: 'radio', required: true, options: ['만족', '불만족'] },
+      ] },
+    } })
+  })
+  await assistant.getByRole('button', { name: 'GPT로 문항 만들기' }).click()
+  await expect(assistant.getByText('카페 방문에 얼마나 만족하셨나요?')).toBeVisible()
+  await assistant.getByRole('button', { name: '설문에 추가' }).click()
+  await page.getByLabel('설문 제목').fill('카페 설문 초안')
+  await page.getByLabel('설문 설명').fill('카페 경험을 묻습니다.')
+  await page.getByLabel('마감 일시 (한국 표준시)').fill(kst(new Date(Date.now() + 3600000)))
+  await page.getByRole('button', { name: '다음' }).click()
+  await expect(page.getByLabel('질문', { exact: true })).toHaveValue('카페 방문에 얼마나 만족하셨나요?')
+  await expect(page.getByLabel('보기 1', { exact: true })).toHaveValue('만족')
+  await assistant.getByRole('button', { name: '보관함' }).click()
+  await assistant.getByRole('button', { name: '현재 설문 저장' }).click()
+  await expect(assistant.getByRole('status')).toContainText('현재 설문을 보관함에 저장했습니다.')
+
+  const restored = await browser.newPage({ baseURL: new URL(page.url()).origin })
+  try {
+    await signIn(restored, '등록자', '/register')
+    await restored.getByRole('button', { name: 'GPT 설문 도우미' }).click()
+    await restored.getByRole('button', { name: '보관함' }).click()
+    await restored.getByRole('button', { name: '카페 설문 초안', exact: true }).click()
+    await expect(restored.getByLabel('설문 제목')).toHaveValue('카페 설문 초안')
+  } finally {
+    await restored.close()
+  }
+  const guest = await browser.newPage({ baseURL: new URL(page.url()).origin })
+  try {
+    await signIn(guest, '참여자', '/register')
+    const response = await post(guest, { action: 'survey-workspace' })
+    expect(response.ok()).toBeTruthy()
+    expect(await response.json()).toEqual({ drafts: [], prompts: [] })
+  } finally {
+    await guest.close()
+  }
+})

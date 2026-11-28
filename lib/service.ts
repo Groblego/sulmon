@@ -54,7 +54,7 @@ function validateAnswers(questions: Question[], values: unknown): Answers {
 }
 type User = { id: string; email: string }
 export async function publish(user: User, draft: Draft, outcome: string) {
-  return updateState(async state => {
+  return updateState(async (state, query) => {
     const previous = state.surveys.find(s => s.id === draft?.id)
     if (previous) {
       assert(previous.owner === user.id, '이미 사용 중인 설문 식별자입니다.')
@@ -69,6 +69,7 @@ export async function publish(user: User, draft: Draft, outcome: string) {
       mode, url: mode === 'external' ? url : '', questions: mode === 'internal' ? questions.map(cleanQuestion) : [], prize, winners,
       owner: user.id, created: new Date().toISOString(), entries: [], order: { ...order, status: '테스트 결제 완료' }
     })
+    await query("DELETE FROM sulmon_private.survey_archive WHERE owner = $1 AND kind = 'draft' AND id = $2", [user.id, id])
     return { id }
   })
 }

@@ -1,19 +1,21 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ClipboardList, ExternalLink, Eye, Gift, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ClipboardList, ExternalLink, Eye, Gift, Plus, Sparkles, Trash2 } from 'lucide-react'
 import SurveyCard, { PrizeIcon } from './card'
 import QuestionForm from './question-form'
+import SurveyAssistant from './survey-assistant'
+import { maxQuestions, questionTypes as types } from '@/lib/survey-workspace'
 import { categories, prizes, won, type Answers, type Draft, type Prize, type Question, type Quote } from '@/lib/domain'
 import { send } from '@/lib/client'
 
 const steps = ['기본 정보', '설문 설정', '경품 선택', '확인 및 결제']
-const types = { short: '단답형', long: '장문형', radio: '객관식', check: '체크박스' }
 const initial: Draft = { id: '', title: '', category: '대학생', description: '', minutes: 5, deadline: '', mode: 'internal', url: '', questions: [], prize: 'coffee', winners: 10 }
 const identifier = () => globalThis.crypto.randomUUID?.() || Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')
 
 export default function Register({ storageKey, onClose }: { storageKey: string; onClose: () => void }) {
   const [draft, setDraft] = useState(initial)
+  const [assistantOpen, setAssistantOpen] = useState(false)
   const [step, setStep] = useState(0)
   const [price, setPrice] = useState<Quote>()
   const [error, setError] = useState('')
@@ -30,10 +32,25 @@ export default function Register({ storageKey, onClose }: { storageKey: string; 
     setDraft({ ...initial, id: identifier() })
   }, [storageKey])
 
-  function patch(value: Partial<Draft>) {
-    const next = { ...draft, ...value }
+  function persist(next: Draft) {
     setDraft(next)
     try { localStorage.setItem(storageKey, JSON.stringify(next)) } catch { /* In-memory draft stays available. */ }
+  }
+  function patch(value: Partial<Draft>) {
+    persist({ ...draft, ...value })
+  }
+  function openDraft(next: Draft) {
+    if (hasDraftToReplace(next) && !window.confirm('현재 작성 중인 내용 대신 선택한 설문을 열까요?')) return
+    persist(next)
+    setStep(0)
+    setError('')
+    setPrice(undefined)
+    setPreview(false)
+    setAnswers({})
+  }
+  function hasDraftToReplace(next: Draft) {
+    return JSON.stringify(draft) !== JSON.stringify(next) &&
+      JSON.stringify({ ...draft, id: '' }) !== JSON.stringify(initial)
   }
   function updateQuestion(index: number, value: Partial<Question>) {
     patch({ questions: draft.questions.map((q, i) => i === index ? { ...q, ...value } : q) })
@@ -76,7 +93,11 @@ export default function Register({ storageKey, onClose }: { storageKey: string; 
     finally { setBusy(false) }
   }
 
-  return <div className="register">
+  return <div className="register-layout" data-assistant-open={assistantOpen}>
+    <div className="register">
+    <div className="register-tools">
+      <button type="button" className="button outline" aria-expanded={assistantOpen} aria-controls="survey-assistant" onClick={() => setAssistantOpen(!assistantOpen)}><Sparkles size={16}/>GPT 설문 도우미</button>
+    </div>
     <ol className="steps">{steps.map((label, i) => <li key={label} aria-current={i === step ? 'step' : undefined} className={i <= step ? 'current' : ''}><b>{i < step ? <Check size={15}/> : i + 1}</b><span>{label}</span></li>)}</ol>
     <form className="panel field-stack" onSubmit={e => { e.preventDefault(); if (step < 3) void next() }}>
       <h2 className="sr-only">{steps[step]}</h2>
@@ -109,7 +130,7 @@ export default function Register({ storageKey, onClose }: { storageKey: string; 
             </div>}
           </div>)}
           <div className="actions">
-            <button type="button" className="button outline" disabled={draft.questions.length >= 50} onClick={() => patch({ questions: [...draft.questions, { id: identifier(), title: '', type: 'short', required: true, options: ['', ''] }] })}><Plus size={17}/>문항 추가</button>
+            <button type="button" className="button outline" disabled={draft.questions.length >= maxQuestions} onClick={() => patch({ questions: [...draft.questions, { id: identifier(), title: '', type: 'short', required: true, options: ['', ''] }] })}><Plus size={17}/>문항 추가</button>
             <button type="button" className="button outline" disabled={!draft.questions.length} onClick={() => { setAnswers({}); setPreview(!preview) }}><Eye size={17}/>{preview ? '미리보기 닫기' : '응답 화면 미리보기'}</button>
           </div>
         </>}
@@ -132,5 +153,19 @@ export default function Register({ storageKey, onClose }: { storageKey: string; 
       </div>
     </form>
     {step === 1 && preview && draft.mode === 'internal' && <section className="panel"><h2>응답 화면 미리보기</h2><QuestionForm questions={draft.questions} answers={answers} onChange={setAnswers}/></section>}
+    </div>
+    <SurveyAssistant draft={draft} open={assistantOpen} remaining={maxQuestions - draft.questions.length}
+      canApply={!!draft.id && !busy}
+      onApply={questions => {
+        patch({ mode: 'internal', questions: [...draft.questions, ...questions.map(q => ({
+          ...q, id: identifier(), options: q.options.length ? q.options : ['', ''],
+        }))] })
+        setPrice(undefined)
+        setPreview(false)
+        setError('')
+        if (step > 0) setStep(1)
+      }}
+      onRestore={openDraft} onNew={() => openDraft({ ...initial, id: identifier() })}
+      onClose={() => setAssistantOpen(false)}/>
   </div>
 }

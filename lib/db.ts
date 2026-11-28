@@ -57,6 +57,11 @@ function database() {
     await db.query('CREATE TABLE IF NOT EXISTS sulmon_private.state (id integer PRIMARY KEY, data jsonb NOT NULL)')
     await db.query('INSERT INTO sulmon_private.state (id, data) VALUES (1, $1) ON CONFLICT (id) DO NOTHING',
       [JSON.stringify({ surveys: (process.env.SEED_DEMO === 'true' || (!process.env.DATABASE_URL && process.env.SEED_DEMO !== 'false')) ? demoSurveys() : [] })])
+    await db.query(`CREATE TABLE IF NOT EXISTS sulmon_private.survey_archive (
+      owner text NOT NULL, kind text NOT NULL, id text NOT NULL,
+      data jsonb NOT NULL, updated timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (owner, kind, id)
+    )`)
     return db
   })().catch(error => {
     delete globalDb.sulmonDb
@@ -68,12 +73,12 @@ export async function readState(): Promise<State> {
   const result = await (await database()).query('SELECT data FROM sulmon_private.state WHERE id = 1')
   return result.rows[0].data as State
 }
-export async function updateState<T>(fn: (state: State) => T | Promise<T>): Promise<T> {
+export async function updateState<T>(fn: (state: State, query: Query) => T | Promise<T>): Promise<T> {
   if (readOnlyPreview()) throw new Error('저장하려면 Supabase 연결이 필요합니다.')
   return (await database()).transaction(async query => {
     const result = await query('SELECT data FROM sulmon_private.state WHERE id = 1 FOR UPDATE')
     const state = result.rows[0].data as State
-    const value = await fn(state)
+    const value = await fn(state, query)
     await query('UPDATE sulmon_private.state SET data = $1 WHERE id = 1', [JSON.stringify(state)])
     return value
   })
@@ -81,4 +86,9 @@ export async function updateState<T>(fn: (state: State) => T | Promise<T>): Prom
 export function publicSurvey(s: Stored): Survey {
   const { id, title, category, description, minutes, deadline, mode, url, questions, prize, winners, created } = s
   return { id, title, category, description, minutes, deadline, mode, url, questions, prize, winners, created }
+}
+
+export async function archiveQuery(sql: string, args: unknown[]) {
+  if (readOnlyPreview()) throw new Error('보관함을 사용하려면 Supabase 연결이 필요합니다.')
+  return (await database()).query(sql, args)
 }

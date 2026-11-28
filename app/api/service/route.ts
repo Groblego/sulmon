@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { currentUser, googleLogin, login, logout } from '@/lib/auth'
+import { deleteItem, loadWorkspace, saveDraft } from '@/lib/survey-archive'
+import { generateQuestions } from '@/lib/survey-gpt'
 import { quote } from '@/lib/providers'
 import { enter, manage, publish } from '@/lib/service'
 import { previewMessage, readOnlyPreview } from '@/lib/runtime'
@@ -24,6 +26,10 @@ export async function POST(request: NextRequest) {
     const user = await currentUser()
     if (!user) return NextResponse.json({ error: '로그인이 필요합니다.' }, { status: 401 })
     switch (body.action) {
+      case 'survey-workspace': return NextResponse.json(await loadWorkspace(user.id))
+      case 'save-survey-draft': return NextResponse.json(await saveDraft(user.id, body.draft))
+      case 'delete-survey-item': return NextResponse.json(await deleteItem(user.id, body.kind, body.id))
+      case 'generate-survey-questions': return NextResponse.json(await generateQuestions(user.id, body.prompt, body.count))
       case 'quote': return NextResponse.json(quote(body.prize, body.quantity))
       case 'publish': return NextResponse.json(await publish(user, body.draft, body.outcome))
       case 'enter': return NextResponse.json(await enter(user, body.id, body.answers))
