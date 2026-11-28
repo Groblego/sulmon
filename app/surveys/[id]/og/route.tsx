@@ -10,7 +10,7 @@ const shorten = (s: string, max: number) => {
 }
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const s = (await readState()).surveys.find(survey => survey.id === id)
+  const s = (await readState()).surveys.find(survey => survey.id === id && !survey.unpublishedAt)
   if (!s) return new Response('Not found', { status: 404 })
   const font = await readFile(join(process.cwd(), 'public/fonts/sulmon-kr.ttf'))
   return new ImageResponse(
@@ -25,5 +25,5 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
         <span style={{ fontSize: 45, lineHeight: 1.25 }}>{prizes[s.prize].name}</span>
         <span style={{ fontSize: 34, marginTop: 25 }}>추첨 {s.winners}명</span>
       </div>
-    </div>, { width: 1200, height: 630, fonts: [{ name: 'Korean', data: font, weight: 700 }] })
+    </div>, { width: 1200, height: 630, headers: { 'Cache-Control': 'no-store' }, fonts: [{ name: 'Korean', data: font, weight: 700 }] })
 }

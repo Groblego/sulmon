@@ -63,6 +63,7 @@ export async function publish(user: User, draft: Draft, outcome: string) {
     const previous = state.surveys.find(s => s.id === draft?.id)
     if (previous) {
       assert(previous.owner === user.id, '이미 사용 중인 설문 식별자입니다.')
+      assert(!previous.unpublishedAt, '공개를 내린 설문입니다. 새 설문을 등록해 주세요.')
       return { id: previous.id }
     }
     validate(draft)
@@ -91,13 +92,21 @@ export async function publish(user: User, draft: Draft, outcome: string) {
 export async function enter(user: User, id: string, answers: unknown) {
   return updateState(state => {
     const s = state.surveys.find(s => s.id === id)
-    if (!s || isClosed(s)) throw new Error('모집이 마감되었거나 설문이 없습니다.')
+    if (!s || s.unpublishedAt || isClosed(s)) throw new Error('모집이 마감되었거나 설문이 없습니다.')
     assert(!s.entries.some(e => e.user === user.id), '이미 응모한 설문입니다.')
     assert(s.mode === 'internal', '이 외부 설문은 새 응모를 받지 않습니다.')
     const validated = validateAnswers(s.questions, answers)
     const status = '승인'
     s.entries.push({ id: randomUUID(), user: user.id, email: user.email, status, created: new Date().toISOString(), answers: validated })
     return { status }
+  })
+}
+export async function unpublish(user: User, id: string) {
+  return updateState(state => {
+    const survey = state.surveys.find(s => s.id === id && s.owner === user.id)
+    if (!survey) throw new Error('이 설문의 공개를 내릴 권한이 없습니다.')
+    survey.unpublishedAt ??= new Date().toISOString()
+    return {}
   })
 }
 export async function manage(user: User, id: string, action: string, entryId?: string) {

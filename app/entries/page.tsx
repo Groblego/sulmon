@@ -50,7 +50,7 @@ export default async function EntriesPage() {
             <div><dt>응모일</dt><dd><time dateTime={entry.created}>{date.format(new Date(entry.created))}</time></dd></div>
             <div><dt>{survey.draw ? '추첨일' : '모집 마감일'}</dt><dd><time dateTime={survey.draw?.created ?? survey.deadline}>{date.format(new Date(survey.draw?.created ?? survey.deadline))}</time></dd></div>
           </dl>
-          <Link className="button outline" href={'/surveys/' + survey.id} aria-label={survey.title + ' 설문 보기'}>설문 보기<ArrowRight size={16}/></Link>
+          {survey.unpublishedAt ? <span>공개가 종료된 설문입니다.</span> : <Link className="button outline" href={'/surveys/' + survey.id} aria-label={survey.title + ' 설문 보기'}>설문 보기<ArrowRight size={16}/></Link>}
         </li>
       })}
     </ul>}

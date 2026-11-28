@@ -25,7 +25,7 @@ export default async function SurveyResultsPage({ params }: { params: Promise<{ 
     <dl className="results-overview">
       <div className="panel"><dt>총 응답</dt><dd>{number.format(total)}명</dd></div>
       <div className="panel"><dt>설문 문항</dt><dd>{number.format(survey.questions.length)}개</dd></div>
-      <div className="panel"><dt>모집 상태</dt><dd>{isClosed(survey) ? '모집 마감' : '모집 중'}</dd></div>
+      <div className="panel"><dt>모집 상태</dt><dd>{survey.unpublishedAt ? '공개 내려짐' : isClosed(survey) ? '모집 마감' : '모집 중'}</dd></div>
     </dl>
     {total === 0 && <p className="notice">아직 제출된 응답이 없습니다.</p>}
     <div className="results-questions">

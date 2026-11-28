@@ -17,10 +17,10 @@ export default async function PrizesPage() {
   if (!user) redirect('/login?next=/prizes')
 
   const { surveys } = await readState()
-  const winnings = surveys.flatMap(({ id, title, prize, entries, draw }) => {
+  const winnings = surveys.flatMap(({ id, title, prize, entries, draw, unpublishedAt }) => {
     if (!draw) return []
     const won = entries.some(entry => entry.user === user.id && draw.winners.includes(entry.id))
-    return won ? [{ id, title, prize, drawnAt: draw.created, delivery: draw.delivery }] : []
+    return won ? [{ id, title, prize, drawnAt: draw.created, delivery: draw.delivery, unpublishedAt }] : []
   }).sort((a, b) => Date.parse(b.drawnAt) - Date.parse(a.drawnAt))
 
   return <main className="wrap inner">
@@ -41,7 +41,7 @@ export default async function PrizesPage() {
           <div><dt>당첨일</dt><dd><time dateTime={item.drawnAt}>{date.format(new Date(item.drawnAt))}</time></dd></div>
           <div><dt>발송 상태</dt><dd>{item.delivery}</dd></div>
         </dl>
-        <Link className="button outline" href={'/surveys/' + item.id} aria-label={item.title + ' 설문 보기'}>설문 보기<ArrowRight size={16}/></Link>
+        {item.unpublishedAt ? <span>공개가 종료된 설문입니다.</span> : <Link className="button outline" href={'/surveys/' + item.id} aria-label={item.title + ' 설문 보기'}>설문 보기<ArrowRight size={16}/></Link>}
       </li>)}
     </ul>}
   </main>

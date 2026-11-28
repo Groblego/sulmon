@@ -13,7 +13,7 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ particip
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params
-  const survey = (await readState()).surveys.find(s => s.id === id)
+  const survey = (await readState()).surveys.find(s => s.id === id && !s.unpublishedAt)
   if (!survey) return { title: '설문을 찾을 수 없습니다', robots: { index: false, follow: false } }
   const url = (await publicOrigin()) + '/surveys/' + id
   const description = survey.description + ' · ' + prizes[survey.prize].name + ' 추첨 ' + survey.winners + '명'
@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function SurveyPage({ params, searchParams }: Props) {
   const { id } = await params
   const [state, user, query] = await Promise.all([readState(), currentUser(), searchParams])
-  const s = state.surveys.find(survey => survey.id === id)
+  const s = state.surveys.find(survey => survey.id === id && !survey.unpublishedAt)
   if (!s) notFound()
   return <main className="wrap inner">
     <Link className="back" href="/"><ArrowLeft size={16}/>설문 목록</Link>

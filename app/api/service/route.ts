@@ -5,7 +5,7 @@ import { deleteItem, loadWorkspace, saveDraft } from '@/lib/survey-archive'
 import { importGoogleForm } from '@/lib/google-forms'
 import { generateQuestions } from '@/lib/survey-gpt'
 import { quote } from '@/lib/providers'
-import { enter, manage, publish } from '@/lib/service'
+import { enter, manage, publish, unpublish } from '@/lib/service'
 import { previewMessage, readOnlyPreview } from '@/lib/runtime'
 
 export async function POST(request: NextRequest) {
@@ -37,6 +37,7 @@ export async function POST(request: NextRequest) {
       case 'generate-survey-questions': return NextResponse.json(await generateQuestions(user.id, body.prompt, body.count, body.context))
       case 'quote': return NextResponse.json(quote(body.prize, body.quantity))
       case 'publish': return NextResponse.json(await publish(user, body.draft, body.outcome))
+      case 'unpublish': return NextResponse.json(await unpublish(user, body.id))
       case 'enter': return NextResponse.json(await enter(user, body.id, body.answers))
       case 'approve':
       case 'draw': return NextResponse.json(await manage(user, body.id, body.action, body.entryId))

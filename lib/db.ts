@@ -10,6 +10,7 @@ import { readOnlyPreview } from './runtime'
 export type Entry = { id: string; user: string; email: string; status: '본인 신고 완료' | '승인'; answers: Answers; created: string }
 export type Stored = Survey & {
   owner: string; order: Quote & { status: '테스트 결제 완료' }; entries: Entry[];
+  unpublishedAt?: string
   draw?: { winners: string[]; delivery: string; created: string }
 }
 type State = { surveys: Stored[] }
