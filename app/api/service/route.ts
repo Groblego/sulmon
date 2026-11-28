@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { currentUser, googleLogin, login, logout } from '@/lib/auth'
+import { sendEmailCode, verifyEmailCode } from '@/lib/email-auth'
 import { deleteItem, loadWorkspace, saveDraft } from '@/lib/survey-archive'
 import { generateQuestions } from '@/lib/survey-gpt'
 import { quote } from '@/lib/providers'
@@ -18,6 +19,8 @@ export async function POST(request: NextRequest) {
     if (input.length > 350000) throw new Error('전송 용량이 너무 큽니다.')
     const body = JSON.parse(input)
     if (body.action === 'google-login') return NextResponse.json(await googleLogin(body.next))
+    if (body.action === 'send-email-code') return NextResponse.json(await sendEmailCode(body.email))
+    if (body.action === 'verify-email-code') return NextResponse.json(await verifyEmailCode(body.email, body.code))
     if (body.action === 'login') return NextResponse.json(await login(body))
     if (body.action === 'logout') {
       await logout()

@@ -4,10 +4,11 @@ import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { authReturn } from './auth-return'
 import { readOnlyPreview } from './runtime'
+import { currentEmailUser, emailLoginEnabled, revokeEmailSession } from './email-auth'
 
 const globals = globalThis as typeof globalThis & { sulmonDemoKey?: string }
 const demoKey = process.env.DEMO_SESSION_SECRET || (globals.sulmonDemoKey ??= randomBytes(32).toString('hex'))
-export const supabaseConfigured = !readOnlyPreview() && Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)
+export const supabaseConfigured = !readOnlyPreview() && !emailLoginEnabled && Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)
 function googleOrigin() {
   if (!supabaseConfigured || process.env.ENABLE_GOOGLE_LOGIN !== 'true' || !process.env.APP_URL) return null
   try {
@@ -19,7 +20,7 @@ function googleOrigin() {
 
 export const googleLoginOrigin = googleOrigin()
 export const googleEnabled = googleLoginOrigin !== null
-export const demoEnabled = !readOnlyPreview() && !supabaseConfigured && !process.env.DATABASE_URL && (process.env.NODE_ENV !== 'production' || process.env.DEMO_MODE === 'true')
+export const demoEnabled = !readOnlyPreview() && !emailLoginEnabled && !supabaseConfigured && !process.env.DATABASE_URL && (process.env.NODE_ENV !== 'production' || process.env.DEMO_MODE === 'true')
 const accounts = { owner: 'owner@example.test', guest: 'guest@example.test' } as const
 
 async function supabase() {
@@ -30,6 +31,7 @@ async function supabase() {
 }
 const sign = (value: string) => createHmac('sha256', demoKey).update(value).digest('hex')
 export async function currentUser() {
+  if (emailLoginEnabled) return currentEmailUser()
   if (supabaseConfigured) {
     // Server Components cannot write refreshed cookies. Auth RPCs and the proxy can.
     const jar = await cookies()
@@ -48,6 +50,7 @@ export async function currentUser() {
   return { id: 'demo-' + account, email: accounts[account as keyof typeof accounts] }
 }
 export async function login(body: Record<string, unknown>) {
+  if (emailLoginEnabled) throw new Error('이메일 인증번호로 로그인해 주세요.')
   if (!demoEnabled) throw new Error('Google로 계속하기를 이용해 주세요.')
   if (typeof body.account !== 'string' || !Object.hasOwn(accounts, body.account)) throw new Error('테스트용 계정을 선택해 주세요.')
   const value = body.account + '.' + (Date.now() + 86400000)
@@ -55,6 +58,7 @@ export async function login(body: Record<string, unknown>) {
   return {}
 }
 export async function logout() {
+  if (emailLoginEnabled) return revokeEmailSession()
   if (supabaseConfigured) await (await supabase()).auth.signOut()
   ;(await cookies()).delete('sulmon-demo')
 }

@@ -39,7 +39,7 @@ test('Google PKCE 로그인, 설문 복귀, 취소 및 인앱 안내', async ({ 
   const origin = 'http://127.0.0.1:' + port
   const db = await mkdtemp(join(tmpdir(), 'sulmoon-google-test-'))
   const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', String(port)], {
-    env: { ...process.env, VERCEL: '', DATABASE_URL: '', PGLITE_PATH: db, SEED_DEMO: 'true', DEMO_MODE: 'true',
+    env: { ...process.env, VERCEL: '', DATABASE_URL: '', RESEND_API_KEY: '', PGLITE_PATH: db, SEED_DEMO: 'true', DEMO_MODE: 'true',
       APP_URL: origin, NEXT_PUBLIC_SUPABASE_URL: supabase, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key', ENABLE_GOOGLE_LOGIN: 'true' },
     stdio: 'ignore'
   })

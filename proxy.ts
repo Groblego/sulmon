@@ -1,11 +1,12 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextRequest, NextResponse } from 'next/server'
+import { resendConfigured } from '@/lib/runtime'
 
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
   let response = NextResponse.next({ request })
-  if (!url || !key || !request.cookies.getAll().some(c => /^sb-.*-auth-token(?:\.\d+)?$/.test(c.name))) return response
+  if (resendConfigured() || !url || !key || !request.cookies.getAll().some(c => /^sb-.*-auth-token(?:\.\d+)?$/.test(c.name))) return response
   const client = createServerClient(url, key, { cookies: {
     getAll: () => request.cookies.getAll(),
     setAll: values => {

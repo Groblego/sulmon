@@ -74,7 +74,7 @@ export async function readState(): Promise<State> {
   return result.rows[0].data as State
 }
 export async function updateState<T>(fn: (state: State, query: Query) => T | Promise<T>): Promise<T> {
-  if (readOnlyPreview()) throw new Error('저장하려면 Supabase 연결이 필요합니다.')
+  if (readOnlyPreview()) throw new Error('저장하려면 데이터베이스 연결이 필요합니다.')
   return (await database()).transaction(async query => {
     const result = await query('SELECT data FROM sulmon_private.state WHERE id = 1 FOR UPDATE')
     const state = result.rows[0].data as State
@@ -89,6 +89,37 @@ export function publicSurvey(s: Stored): Survey {
 }
 
 export async function archiveQuery(sql: string, args: unknown[]) {
-  if (readOnlyPreview()) throw new Error('보관함을 사용하려면 Supabase 연결이 필요합니다.')
+  if (readOnlyPreview()) throw new Error('보관함을 사용하려면 데이터베이스 연결이 필요합니다.')
   return (await database()).query(sql, args)
+}
+
+const authSchema = globalThis as typeof globalThis & { sulmonEmailSchema?: Promise<Database> }
+
+export async function authTransaction<T>(fn: (query: Query) => Promise<T>) {
+  const db = await (authSchema.sulmonEmailSchema ??= database().then(async database => {
+    await database.transaction(async query => {
+      // Coordinate first-run schema creation across concurrent server instances.
+      await query('SELECT pg_advisory_xact_lock(1710548242)')
+      await query(`CREATE TABLE IF NOT EXISTS sulmon_private.email_accounts (
+        id text PRIMARY KEY, email text NOT NULL UNIQUE
+      )`)
+      await query(`CREATE TABLE IF NOT EXISTS sulmon_private.email_challenges (
+        email text PRIMARY KEY, challenge text NOT NULL, code_hash text,
+        expires_at bigint NOT NULL, sent_at bigint NOT NULL, window_start bigint NOT NULL,
+        requests integer NOT NULL, attempts integer NOT NULL
+      )`)
+      await query(`CREATE TABLE IF NOT EXISTS sulmon_private.email_rate (
+        bucket text PRIMARY KEY, requests integer NOT NULL
+      )`)
+      await query(`CREATE TABLE IF NOT EXISTS sulmon_private.email_sessions (
+        token_hash text PRIMARY KEY, account_id text NOT NULL REFERENCES sulmon_private.email_accounts(id),
+        expires_at bigint NOT NULL
+      )`)
+    })
+    return database
+  }).catch(error => {
+    delete authSchema.sulmonEmailSchema
+    throw error
+  }))
+  return db.transaction(fn)
 }

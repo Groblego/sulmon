@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server'
 import { readState } from '@/lib/db'
 import { supabaseConfigured, googleEnabled } from '@/lib/auth'
+import { emailLoginEnabled } from '@/lib/email-auth'
 import { readOnlyPreview } from '@/lib/runtime'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  const auth = supabaseConfigured
+  const auth = supabaseConfigured || emailLoginEnabled
   const google = googleEnabled
   const headers = { 'Cache-Control': 'no-store' }
   if (readOnlyPreview()) return NextResponse.json({ mode: 'preview', database: false, auth, google }, { headers })

@@ -16,6 +16,7 @@ export default defineConfig({
       DEMO_MODE: 'true',
       APP_URL: baseURL,
       DATABASE_URL: '',
+      RESEND_API_KEY: '',
       NEXT_PUBLIC_SUPABASE_URL: '',
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: '',
       PGLITE_PATH: process.env.SULMON_TEST_DB || mkdtempSync(join(tmpdir(), 'sulmon-e2e-')),
