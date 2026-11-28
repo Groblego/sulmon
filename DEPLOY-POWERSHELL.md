@@ -44,13 +44,23 @@ ENABLE_GOOGLE_LOGIN=false
 
 개발 서버를 Ctrl+C로 종료한 다음 `npm.cmd run dev`를 실행하고 상태 API를 다시 확인합니다. `mode = postgres`, `database = True`, `auth = True`가 나오면 DB 읽기와 인증 설정 감지가 된 것입니다. 회원가입과 로그인을 직접 시도해 인증도 확인하세요.
 
-## 3. Google 로그인 추가
+## 3. Google 로그인 연결
 
-1. [Google Auth Platform](https://console.cloud.google.com/auth/overview)에서 동의 화면을 설정합니다. 앱이 테스트 모드라면 본인 Google 계정을 테스트 사용자로 추가합니다.
-2. **Clients → Create client → Web application**에서 만들고 승인된 리디렉션 URI에 Supabase 제공업체 화면에 나오는 주소를 등록합니다. 보통 `https://PROJECT_REF.supabase.co/auth/v1/callback`입니다.
-3. Google Client ID와 Client Secret을 Supabase **Authentication → Sign In / Providers → Google**에 넣고 활성화합니다.
-4. Supabase **Authentication → URL Configuration**에서 Site URL을 `https://sulmoon.vercel.app`으로 설정합니다. Redirect URLs에는 `http://localhost:3000/auth/callback` 및 `https://sulmoon.vercel.app/auth/callback`을 추가합니다.
-5. 로컬과 Vercel에서 `ENABLE_GOOGLE_LOGIN=true`를 설정합니다. 서버 재시작 또는 재배포 후 **Google로 계속하기**를 누르고 처음 열었던 설문으로 돌아오는지 확인합니다.
+브라우저는 SulMoon → Supabase Auth → Google → Supabase → SulMoon 순서로 이동합니다. 마지막에 앱의 콜백이 인증 코드를 세션으로 교환하고 참여하려던 설문으로 돌아갑니다. 로그인만 사용하므로 Drive, Forms, People API 활성화나 API 키 발급은 필요하지 않습니다.
+
+1. [Google Auth Platform](https://console.cloud.google.com/auth/overview)에서 프로젝트를 선택합니다. **Branding**에서 앱 이름과 연락 이메일을 넣고, 일반 Gmail 계정도 사용한다면 **Audience → External**을 선택합니다. 테스트 단계에서는 **Test users**에 로그인할 Google 계정을 추가합니다. **Data Access**는 기본 로그인 범위인 OpenID, 이메일, 프로필을 사용합니다.
+2. **Clients → Create client → Web application**에서 OAuth 클라이언트를 생성합니다. **Authorized redirect URIs**에 Supabase의 Google 제공업체 화면에서 복사한 주소를 붙여 넣습니다. 기본 프로젝트 도메인은 `https://PROJECT_REF.supabase.co/auth/v1/callback`입니다. 이 서버 연결에는 **Authorized JavaScript origins** 추가가 필요하지 않습니다.
+3. **Supabase → Authentication → Sign In / Providers → Google**에서 제공업체를 켜고 앞 단계의 Client ID와 Client Secret을 저장합니다. Client Secret은 Supabase에만 보관합니다.
+4. 같은 Supabase 프로젝트의 **Authentication → URL Configuration**에서 **Site URL**을 `https://sulmoon.vercel.app`으로 설정합니다. **Redirect URLs**에는 `https://sulmoon.vercel.app/auth/callback`을 추가하고, 로컬 테스트용으로 `http://localhost:3000/auth/callback`도 추가합니다.
+5. Vercel의 Production에는 `APP_URL=https://sulmoon.vercel.app`을 사용합니다. 로컬의 `.env.local`에는 `APP_URL=http://localhost:3000`을 사용합니다. 두 환경에서 Supabase URL 및 publishable key를 설정한 뒤 `ENABLE_GOOGLE_LOGIN=true`를 추가합니다. Vercel에서는 `DATABASE_URL`도 있어야 로그인 기능이 활성화됩니다.
+6. 로컬 서버를 재시작하거나 Vercel을 재배포합니다. 로그아웃한 상태에서 설문의 **참여하기 → Google로 계속하기**를 누르고 Google 승인 후 같은 설문으로 돌아오는지 확인합니다. 카카오톡·인스타그램에서는 **로그인 주소 복사**를 눌러 Safari나 Chrome에서 시작할 수 있습니다.
+
+| 증상 | 확인할 곳 |
+| --- | --- |
+| Google `redirect_uri_mismatch` | Google OAuth 클라이언트에 Supabase의 `/auth/v1/callback`이 정확히 등록됐는지 확인 |
+| Google `access_denied` | Google 프로젝트가 테스트 상태라면 Audience의 Test users와 실제 선택 계정을 확인 |
+| 승인 후 다른 주소로 이동 | Supabase Redirect URLs와 Vercel Production의 `APP_URL`을 확인 |
+| 로그인 버튼이 안 보임 | Production 변수와 재배포 여부를 확인하고 `/api/health`의 `google` 값을 확인 |
 
 ## 4. 기존 Vercel 프로젝트에 환경 변수 등록과 재배포
 
