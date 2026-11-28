@@ -6,6 +6,7 @@ import { ChevronDown, Download } from 'lucide-react'
 import type { Stored } from '@/lib/db'
 import { dateLabel, isClosed, won } from '@/lib/domain'
 import { send } from '@/lib/client'
+import ResponseSummary from './response-summary'
 
 export default function Manage({ surveys }: { surveys: Stored[] }) {
   const router = useRouter()
@@ -30,6 +31,7 @@ export default function Manage({ surveys }: { surveys: Stored[] }) {
           {!s.draw && <button className="button primary" disabled={!isClosed(s) || busy === s.id} onClick={() => act('draw', s.id)}>당첨자 추첨</button>}
         </div>
         {s.draw && <p className="notice">당첨 {s.draw.winners.length}명 / 설정 {s.winners}명 · {s.draw.delivery}</p>}
+        {s.mode === 'internal' && <ResponseSummary questions={s.questions} responses={s.entries.map(entry => entry.answers)}/>}
         <h2>응모자 목록</h2>
         {!s.entries.length && <p>아직 응모자가 없습니다.</p>}
         {s.entries.map(e => <div className="entry" key={e.id}><div><strong>{e.email}</strong><span>{e.status}{s.draw?.winners.includes(e.id) ? ' · 당첨' : ''}</span></div>
